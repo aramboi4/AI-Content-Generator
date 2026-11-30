@@ -10,3 +10,5 @@ assets/music/*
 assets/piper/
 assets/kokoro/
 assets/whisper/
+tutorial-videos/.voice-cache/
+tutorial-videos/*/*.voiced.mp4
