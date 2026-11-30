@@ -10,4 +10,5 @@ assets/music/*
 assets/piper/
 assets/kokoro/
 assets/whisper/
-tutorial-videos/   # LogExpense tutorials: a separate project, kept local only
+# LogExpense tutorials: a separate project, kept local only
+tutorial-videos/
