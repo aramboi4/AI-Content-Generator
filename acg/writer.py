@@ -12,10 +12,38 @@ from google import genai
 from google.genai import errors, types
 from pydantic import BaseModel, Field
 
-from .config import GEMINI_API_KEY, GROQ_API_KEY, INWORLD_API_KEY, MODEL
+from .config import GEMINI_API_KEY, GEMINI_API_KEY_2, GROQ_API_KEY, INWORLD_API_KEY, MODEL
 
-# A time limit, so a request that never answers moves on to the next model or backup instead of hanging the run.
-client = genai.Client(api_key=GEMINI_API_KEY, http_options=types.HttpOptions(timeout=120_000))  # milliseconds
+class _KeyFallbackModels:
+    """Same call as client.models.generate_content, but when a key hits its limit (429) for a model, the backup key
+    (GEMINI_API_KEY_2, from another Google project with its own free allowance) is used for that model from then on."""
+
+    def __init__(self, clients: list[genai.Client]):
+        self._clients = clients
+        self._spent: set[tuple[int, str]] = set()  # (key number, model) that hit their limit this run
+
+    def generate_content(self, *, model: str, **kwargs):
+        last = len(self._clients) - 1
+        for i, c in enumerate(self._clients):
+            if (i, model) in self._spent and i < last:
+                continue
+            try:
+                return c.models.generate_content(model=model, **kwargs)
+            except errors.APIError as e:
+                if e.code != 429 or i == last:
+                    raise
+                self._spent.add((i, model))
+                print(f"    {model}: Gemini key {i + 1} reached its limit, switching to key {i + 2}...")
+
+
+class _KeyFallbackClient:
+    def __init__(self, keys: list[str]):
+        # A time limit, so a request that never answers moves on to the next model or backup instead of hanging.
+        self.models = _KeyFallbackModels([genai.Client(api_key=k, http_options=types.HttpOptions(timeout=120_000))
+                                          for k in keys])
+
+
+client = _KeyFallbackClient([k for k in (GEMINI_API_KEY, GEMINI_API_KEY_2) if k] or [GEMINI_API_KEY])
 YOUTUBE_ONLY_TAGS = re.compile(r"#(?:youtube)?shorts?(?:feed|video)?\b", re.IGNORECASE)
 
 # Free-tier models get busy (503) or rate limited (429); fall back through these.

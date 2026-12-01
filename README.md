@@ -20,6 +20,7 @@ copy .env.example .env   # then fill in the keys
 All keys are free and none needs a credit card:
 
 - `GEMINI_API_KEY` – required. Get it from https://aistudio.google.com/apikey
+- `GEMINI_API_KEY_2` – optional backup key, made in a **new project** on the same page (each project has its own free limits). Used automatically when the first key hits its limit.
 - `PIXABAY_API_KEY` – recommended, for stock footage. Sign up at https://pixabay.com and the key appears on https://pixabay.com/api/docs/ (`PEXELS_API_KEY` also works, but new Pexels keys are paused)
 - `YT_API_KEY` – recommended, for trend data. Use the same Google Cloud project as the YouTube setup below: Credentials → Create credentials → **API key**
 - **Music (optional):** drop royalty-free `.mp3` files into `assets/music/` (e.g. from the YouTube Audio Library). One is picked at random per video.
@@ -74,7 +75,7 @@ The runs are started by cron-job.org (see *On-time runs* below); the workflow ha
 
 Setup: GitHub repo → **Settings → Secrets and variables → Actions → New repository secret**, add:
 
-- `GEMINI_API_KEY`, `PIXABAY_API_KEY` (and `YT_API_KEY` once you have it)
+- `GEMINI_API_KEY`, `GEMINI_API_KEY_2` (optional backup), `PIXABAY_API_KEY` (and `YT_API_KEY` once you have it)
 - `YT_TOKEN_JSON` – the full contents of your local `token.json` (created by the first local `--upload`)
 
 Before creating `token.json`, set the OAuth app to **In production** (Google Cloud → Google Auth Platform → Audience → **Publish app**). Apps left in *Testing* get refresh tokens that expire after 7 days, which would break the daily uploads. No verification is needed for your own channel.
