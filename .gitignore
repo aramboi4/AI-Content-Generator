@@ -12,3 +12,5 @@ assets/kokoro/
 assets/whisper/
 # LogExpense tutorials: a separate project, kept local only
 tutorial-videos/
+# local helper for the tutorial videos (separate project)
+tutorial-videos-tools/
