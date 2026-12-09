@@ -148,7 +148,10 @@ class Scene(BaseModel):
         "setting, camera framing. If the main character appears, write 'the character' (their look is defined "
         "separately)."))
     shows_app: bool = Field(default=False, description=(
-        "Ads only: true when a person is using the product's app on a smartphone in this scene"))
+        "Ads only: true when a person is using the product's app on a smartphone or laptop in this scene"))
+    device: str = Field(default="phone", description="Ads only, when shows_app: 'phone' or 'laptop'")
+    app_screen: str = Field(default="", description=(
+        "Ads only, when shows_app: the app page on the screen, the one this line talks about"))
 
 
 class YouTubePost(BaseModel):
@@ -239,9 +242,17 @@ STYLE_RULES = {
 - Only claim what the brief lists as available. Never invent statistics, reviews, user counts, or prices.
   Mention it's free to start. Never mention features the brief lists as not available yet.
 - Talk to the viewer ("you"), conversational, like a friend recommending it - not a TV announcer.
-- In 1-2 scenes where the product is shown, set shows_app true and make image_prompt a person holding a
-  smartphone upright with its screen facing the camera, the phone large and clearly visible in the frame, the
-  screen plain, bright and blank (the real app screen is added afterwards). All other scenes: shows_app false.""",
+- In 1-2 scenes where the product is shown, set shows_app true and set app_screen to the app page that
+  shows what that scene's line talks about, one of: {screens}. The line must clearly be about that page
+  (logging a payment -> the transactions page, a loan -> the loans page, and so on).
+  Set device "phone" and make image_prompt a person holding a smartphone upright with its screen facing the
+  camera, the phone large and clearly visible in the frame, the screen plain, bright and blank. Or, at most
+  once, when the scene fits a desk (working from home, an office, studying), set device "laptop" and make
+  image_prompt an over-the-shoulder view from behind a person at a laptop, looking past their shoulder at
+  the open laptop, its screen facing the camera, large and clearly visible, plain, bright and blank (from the
+  front, the camera would only see the laptop's back). The real app screen is added onto it afterwards.
+  All other scenes: shows_app false, and their image_prompt must not show any phone, laptop or computer
+  screen.""",
 }
 # How the script must end; the matching call to action is added afterwards in code.
 ENDING_RULES = {
@@ -442,6 +453,10 @@ def write_package(niche: str, topic: str | None, research: str, target_seconds: 
     recent = "\n".join(f"  - {h}" for h in avoid_hooks)
     # Inworld's Clive/Dennis speak noticeably faster than the Microsoft voice, so ask for more words.
     words = int(target_seconds * WORDS_PER_SECOND[style] * VOICE_PACE)
+    screens = ""
+    if style == "ad":
+        from .screens import page_names
+        screens = ", ".join(page_names()) or "landing-page"
     product = f"""
 Product brief (the only source of truth for claims):
 <brief>
@@ -473,7 +488,7 @@ Trend research (collected today):
 </research>
 
 Script rules:
-{STYLE_RULES[style].format(words=words, ending=ENDING_RULES.get(style, {}).get(ending, ''))}
+{STYLE_RULES[style].format(words=words, ending=ENDING_RULES.get(style, {}).get(ending, ''), screens=screens)}
 - Hook type for this video: {hook}.
 - Never open with "Did you know", "There's an old story", "Have you ever", "Imagine", or "Think again".
 {"- Recent openings - don't reuse their wording or sentence pattern:" + chr(10) + recent if recent else ""}
@@ -592,6 +607,10 @@ def pick_clip(narration: str, images: list[bytes]) -> tuple[int | None, int]:
     if pick.best < 1 or pick.best > len(images) or pick.score <= 1:
         return None, pick.score
     return pick.best - 1, pick.score
+
+
+class ScreenPick(BaseModel):
+    page: str = Field(description="One of the given page names, exactly")
 
 
 class PhoneScreen(BaseModel):

@@ -274,13 +274,13 @@ def make(args: argparse.Namespace) -> None:
         sys.exit("--visuals ai needs CF_ACCOUNT_ID and CF_API_TOKEN in .env (see README).")
     source = provider()
     char_ref = None
-    app_screens, placed, site_shots = [], 0, []
-    if args.style == "ad" and args.website:  # the landing page: for the browser ending and the phone scenes
-        from .screens import all_screens, capture, place_on_phone
+    app_pages, site_shots = {}, []
+    if args.style == "ad" and args.website:  # the landing page: for the browser ending and the app scenes
+        from .screens import capture, catalog, pick_page, place_on_screen
         site_shots = capture(args.website, workdir)
         if visuals == "ai" and any(s.shows_app for s in pkg.scenes):
-            app_screens = all_screens(site_shots)
-            print(f"    {len(app_screens)} app screen(s) ready for the phone scenes")
+            app_pages = catalog(site_shots)
+            print(f"    screenshots of {len(app_pages)} app page(s) ready for the app scenes")
     if visuals == "ai":
         print("4/6 Generating AI scene images and rendering scenes...")
         try:  # a head-and-shoulders reference keeps the face and clothes without pinning the pose
@@ -310,13 +310,16 @@ def make(args: argparse.Namespace) -> None:
                                                        refs=[char_ref] if has_character else [],
                                                        seed=args.seed + i + 1, plan=scene.image_prompt)
                 print(f"    scene {i + 1}: {review}")
-                if scene.shows_app and app_screens:  # put the real website on the phone in the picture
+                if scene.shows_app and app_pages:  # put the app page this line talks about on the screen
+                    device = "laptop" if scene.device.strip().lower() == "laptop" else "phone"
+                    page = pick_page(scene.narration, device, app_pages, scene.app_screen)
                     try:
-                        skipped = place_on_phone(clip, app_screens[placed % len(app_screens)])
+                        skipped = (place_on_screen(clip, app_pages[page][device], device) if page
+                                   else f"no {device} screenshots")
                     except Exception as e:
                         skipped = f"{type(e).__name__}: {str(e)[:80]}"
-                    placed += not skipped
-                    print(f"    scene {i + 1}: app screen " + (f"not added ({skipped})" if skipped else "added to the phone"))
+                    print(f"    scene {i + 1}: app screen " +
+                          (f"not added ({skipped})" if skipped else f"'{page}' added to the {device}"))
             except Exception as e:  # e.g. daily free allowance used up: fall back to stock footage
                 image_fails += 1
                 print(f"    scene {i + 1}: image failed ({str(e)[:100]})")

@@ -1,10 +1,12 @@
-"""Real app screens for ads: screenshots of the product website as a phone shows it, placed onto the phone
-a person holds in an AI scene image."""
+"""Real app screens for ads: screenshots of the product's pages, placed onto the phone or laptop screen in an
+AI scene image. The page shown is the one the scene's narration talks about."""
+import re
 from pathlib import Path
 
 from .config import ROOT
 
 SAVED = ROOT / "ads" / "screens" / "mobile"  # phone screenshots, added by hand (ads/screens/README.md)
+DESKTOP = ROOT / "ads" / "screens" / "desktop"  # the same pages on a desktop browser, for laptop scenes
 LANDING = "landing-page"  # files in SAVED with this in the name are the landing page: the fallback when the
                           # live site can't be screenshotted; all the others are screens from inside the app
 IMAGE_TYPES = {".png", ".jpg", ".jpeg", ".webp"}
@@ -46,18 +48,60 @@ def capture(website: str, out_dir: Path) -> list[Path]:
         return saved
 
 
-def _images() -> list[Path]:
-    return [p for p in sorted(SAVED.glob("*")) if p.suffix.lower() in IMAGE_TYPES]
+def _images(folder: Path = SAVED) -> list[Path]:
+    return [p for p in sorted(folder.glob("*")) if p.suffix.lower() in IMAGE_TYPES]
 
 
-def all_screens(site_shots: list[Path]) -> list[Path]:
-    """Everything a phone scene can show, in random order: the landing page shots plus the in-app screenshots."""
-    import random
+def page_name(path: Path) -> str:
+    """The page a screenshot shows, from its file name: "05-payments-transactions-desktop.png" ->
+    "payments-transactions"."""
+    name = re.sub(r"[\s_]+", "-", path.stem.lower())
+    return re.sub(r"-desktop$", "", re.sub(r"^\d+-*", "", name))
 
-    app = [p for p in _images() if LANDING not in p.name]
-    screens = list(site_shots) + app
-    random.shuffle(screens)
-    return screens
+
+def page_names() -> list[str]:
+    """The app pages there are screenshots of (for the script writer)."""
+    return sorted({page_name(p) for p in _images() + _images(DESKTOP)})
+
+
+def catalog(site_shots: list[Path] = ()) -> dict[str, dict[str, Path]]:
+    """{page: {"phone": screenshot, "laptop": screenshot}}. A fresh screenshot of the live landing page replaces
+    the saved phone copy."""
+    pages: dict[str, dict[str, Path]] = {}
+    for device, folder in (("phone", SAVED), ("laptop", DESKTOP)):
+        for p in _images(folder):
+            pages.setdefault(page_name(p), {})[device] = p
+    live = [p for p in site_shots if p.parent != SAVED]
+    if live:
+        pages.setdefault(LANDING, {})["phone"] = live[0]
+    return pages
+
+
+def pick_page(narration: str, device: str, pages: dict[str, dict[str, Path]], suggested: str = "") -> str | None:
+    """The page that shows what the line talks about (asked of the script writer's model, using the final
+    narration). Falls back to the writer's own pick, then the landing page."""
+    from .writer import ScreenPick, _structured
+
+    names = [n for n, shots in pages.items() if device in shots]
+    if not names:
+        return None
+    try:
+        pick = _structured(
+            f"A short ad shows a {device} with the app open while the voiceover says:\n\"{narration}\"\n"
+            "Which app page must be on the screen so it shows exactly what this line talks about? The pages "
+            "are named after what they show (e.g. a line about logging a payment or expense -> the transactions "
+            "page; about bank, e-wallet or cash balances -> an accounts page; about a loan or utang -> the loans "
+            "page; about a budget -> the budget page; about seeing everything at a glance -> a summary page; "
+            "about sharing with family or roommates -> the workspace home; about the product in general or "
+            "trying it -> the landing page). Answer with one of these page names exactly: " + ", ".join(names),
+            ScreenPick).page.strip().lower()
+    except Exception as e:
+        print(f"    couldn't match a page to the line ({type(e).__name__}) - using the script's pick")
+        pick = ""
+    for name in (pick, suggested.strip().lower(), LANDING):
+        if name in names:
+            return name
+    return names[0]
 
 
 def _perspective_coeffs(dst: list[tuple[float, float]], src: list[tuple[float, float]]) -> list[float]:
@@ -84,44 +128,46 @@ def _convex(q: list[tuple[float, float]]) -> bool:
     return len(signs) == 1
 
 
-def place_on_phone(image: Path, screen: Path) -> str:
-    """Finds the phone screen in the scene image (Gemini vision) and warps the app screenshot onto it.
-    Returns "" on success, otherwise why it was skipped (the image is left unchanged)."""
+def place_on_screen(image: Path, screen: Path, device: str = "phone") -> str:
+    """Finds the phone (or laptop) screen in the scene image (Gemini vision) and warps the app screenshot onto
+    it. Returns "" on success, otherwise why it was skipped (the image is left unchanged)."""
     from google.genai import types
     from PIL import Image, ImageDraw, ImageFilter
 
     from .writer import PhoneScreen, _generate
 
-    prompt = ("Find the display screen of the smartphone in this picture (the glass area that shows content, not "
-              "the phone's frame). If a phone screen is clearly visible and facing the camera at least partly, set "
-              "found true and give its 4 corners as [y, x] on a 0-1000 scale, in this order: top-left, top-right, "
-              "bottom-right, bottom-left, as the screen is oriented (top = the phone's top edge). Otherwise set "
-              "found false.")
+    thing = "smartphone" if device == "phone" else "laptop or computer monitor"
+    prompt = (f"Find the display screen of the {thing} in this picture (the glass area that shows content, not "
+              "the device's frame or bezel). If such a screen is clearly visible and facing the camera at least "
+              "partly, set found true and give its 4 corners as [y, x] on a 0-1000 scale, in this order: top-left, "
+              "top-right, bottom-right, bottom-left, as the screen is oriented (top = the screen's top edge). "
+              "Otherwise set found false.")
     resp = _generate([types.Part.from_text(text=prompt),
                       types.Part.from_bytes(data=image.read_bytes(), mime_type="image/jpeg")],
                      types.GenerateContentConfig(response_mime_type="application/json", response_schema=PhoneScreen),
                      rounds=1)
     found = resp.parsed if isinstance(resp.parsed, PhoneScreen) else PhoneScreen.model_validate_json(resp.text or "{}")
     if not found.found or len(found.corners) != 4 or any(len(c) != 2 for c in found.corners):
-        return "no phone screen found"
+        return f"no {device} screen found"
     scene = Image.open(image).convert("RGB")
     w, h = scene.size
     quad = [(c[1] / 1000 * w, c[0] / 1000 * h) for c in found.corners]
     share = _area(quad) / (w * h)
-    if not _convex(quad) or not 0.004 <= share <= 0.6:
-        return f"phone screen outline looked wrong ({share:.1%} of the picture)"
-    # Pull the corners in a little: the detected outline tends to run onto the phone's frame.
+    if not _convex(quad) or not 0.004 <= share <= (0.6 if device == "phone" else 0.8):
+        return f"{device} screen outline looked wrong ({share:.1%} of the picture)"
+    # Pull the corners in a little: the detected outline tends to run onto the device's frame.
     cx, cy = sum(x for x, _ in quad) / 4, sum(y for _, y in quad) / 4
     quad = [(cx + (x - cx) * (1 - INSET), cy + (y - cy) * (1 - INSET)) for x, y in quad]
     app = Image.open(screen).convert("RGB")
     sw, sh = app.size
     coeffs = _perspective_coeffs(quad, [(0, 0), (sw, 0), (sw, sh), (0, sh)])
     warped = app.transform((w, h), Image.Transform.PERSPECTIVE, coeffs, Image.Resampling.BICUBIC)
-    # Rounded corners like a real phone screen, warped the same way as the screenshot.
+    # Rounded corners like a real screen, warped the same way as the screenshot.
     corners = Image.new("L", (sw, sh), 0)
-    ImageDraw.Draw(corners).rounded_rectangle((0, 0, sw - 1, sh - 1), radius=int(sw * 0.09), fill=255)
+    radius = int(sw * (0.09 if device == "phone" else 0.01))
+    ImageDraw.Draw(corners).rounded_rectangle((0, 0, sw - 1, sh - 1), radius=radius, fill=255)
     mask = corners.transform((w, h), Image.Transform.PERSPECTIVE, coeffs, Image.Resampling.BICUBIC)
-    mask = mask.filter(ImageFilter.GaussianBlur(0.8))  # soften the edge so it sits in the phone naturally
+    mask = mask.filter(ImageFilter.GaussianBlur(0.8))  # soften the edge so it sits in the device naturally
     scene.paste(warped, (0, 0), mask)
     scene.save(image, quality=95)
     return ""
