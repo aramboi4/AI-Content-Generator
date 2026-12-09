@@ -4,8 +4,9 @@ from pathlib import Path
 
 from .config import ROOT
 
-SAVED = ROOT / "ads" / "screens" / "site"  # committed landing-page copies, used when the site can't be reached
-APP = ROOT / "ads" / "screens" / "app"  # screenshots from inside the app (signed in), added by hand
+SAVED = ROOT / "ads" / "screens" / "mobile"  # phone screenshots, added by hand (ads/screens/README.md)
+LANDING = "landing-page"  # files in SAVED with this in the name are the landing page: the fallback when the
+                          # live site can't be screenshotted; all the others are screens from inside the app
 IMAGE_TYPES = {".png", ".jpg", ".jpeg", ".webp"}
 PHONE = {"width": 390, "height": 844}  # iPhone-sized viewport: same shape as a phone screen
 INSET = 0.04  # shrink the detected screen outline by this share so the screenshot stays inside the bezel
@@ -39,17 +40,21 @@ def capture(website: str, out_dir: Path) -> list[Path]:
             browser.close()
         return shots
     except Exception as e:
-        saved = [p for p in sorted(SAVED.glob("*")) if p.suffix.lower() in IMAGE_TYPES]
+        saved = [p for p in _images() if LANDING in p.name]
         print(f"    couldn't screenshot {website} ({type(e).__name__}: {str(e)[:80]}) - "
               f"using {len(saved)} saved screen(s)")
         return saved
+
+
+def _images() -> list[Path]:
+    return [p for p in sorted(SAVED.glob("*")) if p.suffix.lower() in IMAGE_TYPES]
 
 
 def all_screens(site_shots: list[Path]) -> list[Path]:
     """Everything a phone scene can show, in random order: the landing page shots plus the in-app screenshots."""
     import random
 
-    app = [p for p in sorted(APP.glob("*")) if p.suffix.lower() in IMAGE_TYPES]
+    app = [p for p in _images() if LANDING not in p.name]
     screens = list(site_shots) + app
     random.shuffle(screens)
     return screens
@@ -125,5 +130,7 @@ def place_on_phone(image: Path, screen: Path) -> str:
 def save_reference_copies(shots: list[Path]) -> None:
     """Keeps the latest screenshots as the saved fallback copies (used by the laptop to refresh them)."""
     SAVED.mkdir(parents=True, exist_ok=True)
+    for old in [p for p in _images() if LANDING in p.name]:
+        old.unlink()
     for i, p in enumerate(shots):
-        (SAVED / f"logexpense_{i}.png").write_bytes(p.read_bytes())
+        (SAVED / f"01-{LANDING}{f'-{i + 1}' if i else ''}.png").write_bytes(p.read_bytes())
