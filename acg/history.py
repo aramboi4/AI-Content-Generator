@@ -18,6 +18,29 @@ def recent_topics(style: str, n: int = 80) -> list[str]:
     return [e["topic"] for e in load() if e.get("style") == style][-n:]
 
 
+def past_daily_videos() -> list[str]:
+    """Every daily (non-ad) video ever made, facts and stories together, as one line each: title, topic and
+    subject (the named people/animals, place, year). The same real story must never be told twice, under any
+    title, so the writer and the repeat check see all of them, not just recent ones."""
+    seen, out = set(), []
+    for e in load():
+        if e.get("style") == "ad":
+            continue
+        line = f'{(e.get("title") or "").replace(" #Shorts", "")} (topic: {e.get("topic") or ""}'
+        line += f'; about: {e["subject"]})' if e.get("subject") else ")"
+        if line not in seen:
+            seen.add(line)
+            out.append(line)
+    return out
+
+
+def recent_ad_scripts(n: int = 8) -> list[str]:
+    """The narration of the last `n` ads (or their first line, for older ads saved without a script), so a new ad
+    doesn't reuse an earlier one's situation, characters or lines."""
+    ads = [e for e in load() if e.get("style") == "ad"][-n:]
+    return [" ".join(e["script"]) if e.get("script") else e.get("hook", "") for e in ads if e.get("script") or e.get("hook")]
+
+
 def recent_hooks(n: int = 15) -> list[str]:
     """Opening lines of recent videos (any style), so new ones don't start the same way."""
     return [e["hook"] for e in load() if e.get("hook")][-n:]

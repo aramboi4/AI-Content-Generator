@@ -150,16 +150,28 @@ def make(args: argparse.Namespace) -> None:
     ending = args.ending if args.ending != "random" else random.choice(["question", "statement"])
     if args.style != "ad":
         print(f"    ending style: {ending}")
-    past = history.recent_topics(args.style)
+    # Daily videos: every facts/story video ever posted (a story must never be told twice, under any title).
+    # Ads: recent ad angles, plus recent ad scripts so a new ad doesn't reuse an old one's script.
+    past = history.recent_topics("ad") if args.style == "ad" else history.past_daily_videos()
+    ad_scripts = history.recent_ad_scripts() if args.style == "ad" else []
     not_again: list[str] = []
     for draft in range(3):
         pkg = write_package(args.niche, args.topic, research, args.seconds, args.style,
                             avoid=past, avoid_hooks=history.recent_hooks(),
                             brief=brief, website=args.website or "", ending=ending, not_again=not_again,
-                            language=args.language)
-        if args.topic or args.style == "ad":
+                            language=args.language, avoid_scripts=ad_scripts)
+        if args.topic:
             break
-        # The writer sometimes ignores the "already covered" list and retells a story under a new title.
+        if args.style == "ad":
+            repeat = writer_mod.similar_ad(pkg, ad_scripts)
+            if not repeat:
+                break
+            print(f"    the ad script is too close to an earlier ad - rewriting")
+            not_again.append(f"an ad script like this one: {repeat[:200]}")
+            if draft == 2:
+                _warn("The ad script may be close to an earlier ad's; 3 drafts in a row were.")
+            continue
+        # The writer sometimes ignores the "already posted" list and retells a story under a new title.
         try:
             repeat = writer_mod.find_repeat(pkg, args.style, past)
         except Exception as e:  # checker unavailable: keep the draft
@@ -443,7 +455,8 @@ def make(args: argparse.Namespace) -> None:
 
     guide = workdir / "POSTING_GUIDE.md"
     write_guide(pkg, guide, url)
-    history.add({"style": args.style, "niche": args.niche, "topic": pkg.topic, "hook": pkg.scenes[0].narration,
+    history.add({"style": args.style, "niche": args.niche, "topic": pkg.topic, "subject": pkg.subject,
+                 "script": [s.narration for s in pkg.scenes], "hook": pkg.scenes[0].narration,
                  "outro": outro_text if args.style != "ad" else None, "title": pkg.youtube.title, "youtube": url,
                  "folder": workdir.name})
     if os.getenv("GITHUB_STEP_SUMMARY"):  # show captions on the GitHub Actions run page

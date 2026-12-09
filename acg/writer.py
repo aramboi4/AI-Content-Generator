@@ -225,6 +225,11 @@ class SocialPost(BaseModel):
 
 class VideoPackage(BaseModel):
     topic: str
+    subject: str = Field(default="", description=(
+        "What this video is about, as identifying facts: the named people or animals, the place and the year of the "
+        "story or event (e.g. 'Nan Hauser, humpback whale, tiger shark, Cook Islands, 2017'), or the main subject "
+        "of the facts (e.g. 'deep ocean trenches: Mariana Trench, pressure, anglerfish'). For ads: the situation "
+        "and characters (e.g. 'siblings Carla and Mark repaying Tita Lorna')."))
     character: str = Field(description=(
         "Visual description of the main recurring character (exact age, hair, face, outfit colors), 1-2 sentences. "
         "Always state a number or range for the age (e.g. 'a man in his early 20s'). A 'young' person is a late teen "
@@ -442,29 +447,50 @@ def strip_cta(text: str) -> str:
 
 
 class RepeatCheck(BaseModel):
-    repeat_of: str = Field(description="The past topic it repeats, copied exactly from the list; empty if it's new")
+    repeat_of: str = Field(description="The number of the posted video it repeats; empty if it's new")
 
 
 def find_repeat(pkg: VideoPackage, style: str, past: list[str]) -> str:
-    """Returns the past topic this video retells (same story, person, event or parable, or the same facts subject),
-    even under a reworded title; "" if it's new. Raises if no writer is available."""
+    """Returns the past video this one retells (same real story, person, animal or event, or the same facts subject),
+    even under a reworded title or told from another angle; "" if it's new. Raises if no writer is available."""
     if not past:
         return ""
-    same = ("the same story, person, event or parable (a retelling with different details or a new title still "
-            "counts, e.g. two videos about the doctor paid with a glass of milk)" if style == "story" else
-            "mostly the same subject (e.g. two videos about deep ocean trenches)")
-    story = " ".join(s.narration for s in pkg.scenes[:3])
-    prompt = (f'New video topic: "{pkg.topic}"\nOpening: "{story}"\n\nPast videos:\n'
-              + "\n".join(f"- {t}" for t in past)
-              + f"\n\nDoes the new video tell {same} as one of the past videos? Judge by what it's about, not the "
-                "wording. If yes, give that past topic exactly as written; if no, leave repeat_of empty.")
+    same = ("the same real story, person, animal, event or parable. A retelling with other details, another "
+            "angle (the rescuer's side instead of the rescued one's), a new title or new pictures still counts "
+            if style == "story" else "mostly the same subject or the same headline facts ")
+    script = " ".join(s.narration for s in pkg.scenes)
+    numbered = [f"{i}. {t}" for i, t in enumerate(past, 1)]
+    prompt = (f'New video:\n  topic: "{pkg.topic}"\n  about: "{pkg.subject}"\n  script: "{script}"\n\n'
+              "Videos already posted (facts and stories):\n" + "\n".join(numbered)
+              + f"\n\nDoes the new video tell {same}as one of the posted videos? Judge by who and what it is about "
+                "(names, animals, place, year, event), not the wording. If yes, set repeat_of to that video's number "
+                "only (e.g. \"12\"); if no, leave repeat_of empty.")
     global LAST_WRITER
     writer = LAST_WRITER  # keep reporting who wrote the script, not who did this check
     try:
-        found = _structured(prompt, RepeatCheck).repeat_of.strip()
+        found = _structured(prompt, RepeatCheck).repeat_of.strip().rstrip(".")
     finally:
         LAST_WRITER = writer
+    m = re.match(r"\d+", found)
+    if m and 1 <= int(m.group()) <= len(past):
+        return past[int(m.group()) - 1]
     return found if found in past else next((t for t in past if found and found.lower() in t.lower()), "")
+
+
+def similar_ad(pkg: VideoPackage, past_scripts: list[str]) -> str:
+    """The earlier ad script this one copies too closely (same opening line, or mostly the same words); ""
+    if it's fresh. A plain text comparison, so it works without any AI service."""
+    import difflib
+
+    def norm(t: str) -> str:
+        return re.sub(r"[^\w ]", "", t.lower())
+    script = norm(" ".join(s.narration for s in pkg.scenes))
+    first = norm(pkg.scenes[0].narration) if pkg.scenes else ""
+    for old in past_scripts:
+        o = norm(old)
+        if (first and o.startswith(first)) or difflib.SequenceMatcher(None, script, o, autojunk=False).ratio() > 0.5:
+            return old
+    return ""
 
 
 FILIPINO_RULES = """- Language: natural, conversational Filipino, the way people in Metro Manila actually talk and post online:
@@ -531,6 +557,7 @@ def polish_filipino(pkg: VideoPackage, brief: str = "") -> int:
 def write_package(niche: str, topic: str | None, research: str, target_seconds: int, style: str = "facts",
                   avoid: list[str] = (), avoid_hooks: list[str] = (), brief: str = "",
                   website: str = "", ending: str = "statement", not_again: list[str] = (),
+                  avoid_scripts: list[str] = (),
                   language: str = "en") -> VideoPackage:
     """ending: "question" (last line asks viewers something) or "statement" (last line is the lesson/payoff)."""
     hook = random.choice(HOOKS[style])
@@ -563,7 +590,13 @@ Product brief (the only source of truth for claims):
 Format: {FORMATS[style]}
 {TOPIC_MIX.get(style, {}).get(niche, "")}
 Topic: {topic or ("pick a fresh angle from the brief" if style == "ad" else "pick the best topic from the research below")}
-{"Already covered - pick a clearly different " + ("angle (different audience or problem or feature)" if style == "ad" else "topic (different subject, not just a reworded title)") + ": " + "; ".join(avoid) if avoid and not topic else ""}
+{("Already covered - pick a clearly different angle (different audience or problem or feature): " + "; ".join(avoid)) if style == "ad" and avoid and not topic else ""}
+{("Every video already posted is listed below. Never tell the same real story, person, animal or event again, "
+  "not even from another angle or with a new title (e.g. a story about a whale that shielded a diver from a shark "
+  "is the same story whether it's told as the whale's or the diver's). For facts, pick a subject not covered "
+  "below. Already posted:" + chr(10) + chr(10).join("  - " + a for a in avoid)) if style != "ad" and avoid and not topic else ""}
+{("Earlier ads (don't reuse their situation, characters, names, hook or lines; write a fresh script):" + chr(10)
+  + chr(10).join("  - " + a for a in avoid_scripts)) if avoid_scripts else ""}
 {"IMPORTANT: your previous draft retold a video we already posted. Do NOT write about any of these or anything close to them (same story, person or subject, even with a new title): " + "; ".join(not_again) if not_again else ""}
 {product}
 Trend research (collected today):
