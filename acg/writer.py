@@ -244,7 +244,8 @@ STYLE_RULES = {
 - Talk to the viewer ("you"), conversational, like a friend recommending it - not a TV announcer.
 - In 1-2 scenes where the product is shown, set shows_app true and set app_screen to the app page that
   shows what that scene's line talks about, one of: {screens}. The line must clearly be about that page
-  (logging a payment -> the transactions page, a loan -> the loans page, and so on).
+  (logging a payment -> the transactions page, subscriptions or expenses -> the matching monthly summary
+  page, a loan -> the loans page, and so on).
   Set device "phone" and make image_prompt a person holding a smartphone upright with its screen facing the
   camera, the phone large and clearly visible in the frame, the screen plain, bright and blank. Or, at most
   once, when the scene fits a desk (working from home, an office, studying), set device "laptop" and make

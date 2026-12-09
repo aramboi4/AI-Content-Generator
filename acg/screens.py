@@ -89,9 +89,11 @@ def pick_page(narration: str, device: str, pages: dict[str, dict[str, Path]], su
         pick = _structured(
             f"A short ad shows a {device} with the app open while the voiceover says:\n\"{narration}\"\n"
             "Which app page must be on the screen so it shows exactly what this line talks about? The pages "
-            "are named after what they show (e.g. a line about logging a payment or expense -> the transactions "
-            "page; about bank, e-wallet or cash balances -> an accounts page; about a loan or utang -> the loans "
-            "page; about a budget -> the budget page; about seeing everything at a glance -> a summary page; "
+            "are named after what they show (e.g. a line about logging a payment or transaction -> the "
+            "transactions page; about subscriptions (Netflix, Spotify...) -> the monthly summary subscriptions "
+            "page; about expenses or spending (gastos, groceries, bills, where the money went) -> the monthly "
+            "summary living expenses page; about bank, e-wallet or cash balances -> an accounts page; about a "
+            "loan or utang -> the loans page; about a budget -> the budget page; "
             "about sharing with family or roommates -> the workspace home; about the product in general or "
             "trying it -> the landing page). Answer with one of these page names exactly: " + ", ".join(names),
             ScreenPick).page.strip().lower()
