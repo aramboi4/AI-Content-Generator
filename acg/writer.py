@@ -12,7 +12,7 @@ from google import genai
 from google.genai import errors, types
 from pydantic import BaseModel, Field
 
-from .config import GEMINI_API_KEY, GEMINI_API_KEY_2, GROQ_API_KEY, INWORLD_API_KEY, MODEL
+from .config import CLAUDE_BIN, CLAUDE_MODEL, USE_CLAUDE, GEMINI_API_KEY, GEMINI_API_KEY_2, GROQ_API_KEY, INWORLD_API_KEY, MODEL
 
 class _KeyFallbackModels:
     """Same call as client.models.generate_content, but when a key hits its limit (429) for a model, the backup key
@@ -79,6 +79,44 @@ BACKUPS = [
      ["openai/gpt-4o-mini"]),
 ]
 LAST_WRITER = "Gemini"  # which service wrote the last script (reported in Telegram when it's a backup)
+CLAUDE_FAILED = ""  # why Claude couldn't write, if it couldn't (reported in Telegram)
+
+
+def _claude_program() -> str:
+    import shutil
+    return CLAUDE_BIN or shutil.which("claude") or ""
+
+
+def claude_available() -> bool:
+    """Claude writes the scripts when the Claude Code CLI is installed and signed in to the user's Claude
+    subscription: CLAUDE_CODE_OAUTH_TOKEN (GitHub runs) or a saved `claude` login (the laptop)."""
+    from pathlib import Path
+    signed_in = bool(os.getenv("CLAUDE_CODE_OAUTH_TOKEN")) or (Path.home() / ".claude" / ".credentials.json").exists()
+    return USE_CLAUDE and signed_in and bool(_claude_program())
+
+
+def _claude_json(prompt: str, schema: type[BaseModel]) -> BaseModel:
+    """One non-interactive Claude Code run (no tools, nothing saved) that returns JSON matching `schema`."""
+    import subprocess
+    import tempfile
+
+    cmd = [_claude_program(), "-p", "--output-format", "json",
+           "--json-schema", json.dumps(schema.model_json_schema()),
+           "--tools", "", "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence",
+           "--system-prompt", "You write scripts and captions for short vertical videos. Follow the user's rules "
+                              "exactly and answer only with the requested JSON."]
+    if CLAUDE_MODEL:
+        cmd += ["--model", CLAUDE_MODEL]
+    with tempfile.TemporaryDirectory() as empty:  # an empty folder: no project files or settings to pick up
+        run = subprocess.run(cmd, input=prompt, capture_output=True, text=True, encoding="utf-8",
+                             timeout=600, cwd=empty)
+    try:
+        out = json.loads(run.stdout)
+    except json.JSONDecodeError:
+        raise RuntimeError((run.stderr or run.stdout or f"exit code {run.returncode}").strip()[:200]) from None
+    if out.get("is_error") or "structured_output" not in out:
+        raise RuntimeError(str(out.get("result") or out.get("subtype") or "no JSON in the answer")[:200])
+    return schema.model_validate(out["structured_output"])
 
 
 def _backup_json(url: str, key: str, model: str, prompt: str, schema: type[BaseModel]) -> BaseModel:
@@ -112,10 +150,19 @@ def _backup_json(url: str, key: str, model: str, prompt: str, schema: type[BaseM
                                                      "field filled in."}]
 
 
-def _structured(prompt: str, schema: type[BaseModel]) -> BaseModel:
-    """Asks Gemini for JSON matching `schema`; if every Gemini model fails, falls back to Groq, then
-    GitHub Models, so a Gemini outage doesn't stop the daily video."""
-    global LAST_WRITER
+def _structured(prompt: str, schema: type[BaseModel], claude: bool = True) -> BaseModel:
+    """Asks Claude (the user's subscription) for JSON matching `schema`; if Claude can't (subscription or sign-in
+    ended, usage limit reached), asks Gemini, then Groq, then GitHub Models, so an outage doesn't stop the daily
+    video. claude=False skips Claude for small checks that aren't script writing."""
+    global LAST_WRITER, CLAUDE_FAILED
+    if claude and not CLAUDE_FAILED and claude_available():  # after one failure, Gemini for the rest of the run
+        try:
+            result = _claude_json(prompt, schema)
+            LAST_WRITER = "Claude"
+            return result
+        except Exception as e:
+            CLAUDE_FAILED = f"{type(e).__name__}: {str(e)[:160]}"
+            print(f"    Claude couldn't write ({CLAUDE_FAILED}) - using Gemini")
     try:
         resp = _generate(prompt, types.GenerateContentConfig(response_mime_type="application/json",
                                                              response_schema=schema))

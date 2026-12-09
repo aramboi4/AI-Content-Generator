@@ -3,7 +3,7 @@
 Makes faceless vertical short videos (YouTube Shorts / TikTok / Instagram Reels) from a niche:
 
 1. **Trend research** – pulls the most-viewed recent Shorts in your niche from YouTube (their hashtags and tags), plus optional Gemini web search (`ACG_WEB_SEARCH=1`, which isn't included in Gemini's free tier)
-2. **Script + post copy** – Gemini writes the script and platform-specific titles, captions and hashtags. If every Gemini model fails, Groq (`openai/gpt-oss-120b`, then `gpt-oss-20b`) and then GitHub Models (`gpt-4o-mini`, using the workflow's own token) take over, and Telegram says which one wrote it
+2. **Script + post copy** – Claude writes the script and platform-specific titles, captions and hashtags, using your Claude subscription through the Claude Code CLI (`CLAUDE_CODE_OAUTH_TOKEN`, see below). If Claude can't (subscription or token ended, usage limit reached, or no token), Gemini writes it and Telegram says why. If every Gemini model fails, Groq (`openai/gpt-oss-120b`, then `gpt-oss-20b`) and then GitHub Models (`gpt-4o-mini`, using the workflow's own token) take over, and Telegram says which one wrote it
 3. **Voiceover** – Kokoro `am_adam` (free, runs on the machine itself, can't be blocked), with Piper as a last resort. Inworld's Clive/Dennis are off because the free credits ran out and don't refill (`ACG_USE_INWORLD=1` to re-enable after adding credits). Microsoft's `edge-tts` voice is off (`ACG_USE_MICROSOFT_VOICE=1` to re-enable)
 4. **Visuals** – an AI image for every line (Cloudflare Workers AI, free daily allowance): the same character throughout, in 3D cartoon or realistic style (`ACG_ART_STYLE=3d|realistic`). Gemini reviews each picture against its line and has it redrawn up to twice. Falls back to free stock clips from Pixabay/Pexels. Caption timing comes from Whisper listening to the voice
 5. **Render** – 1080×1920 video with slow zoom in/out, one-word pop-in captions (Anton font), a purple title card, optional background music
@@ -161,3 +161,16 @@ These are posted by hand. Open the video's `POSTING_GUIDE.md` and copy the capti
 ## Cost
 
 Free. Everything runs on free tiers: Gemini, Pixabay, the YouTube Data API, edge-tts and local FFmpeg. Google's free-tier limits for Gemini change over time, so check https://aistudio.google.com if you hit a quota error. Gemini's free tier doesn't include Google Search, so web search is off by default and the trend data comes from YouTube. If a free model is busy, the tool retries with another one.
+
+## Claude as the script writer
+
+Scripts are written with your Claude subscription (Pro or higher) through the Claude Code CLI; Gemini is the backup.
+
+1. On your computer, install Claude Code (`npm install -g @anthropic-ai/claude-code`) and run `claude setup-token`.
+   Approve in the browser; it prints a token that lasts one year.
+2. Add it to the GitHub repository secrets as `CLAUDE_CODE_OAUTH_TOKEN`. The daily run installs Claude Code and uses it.
+3. When the token or the subscription ends, the runs keep working with Gemini and Telegram sends a warning.
+   Make a new token with `claude setup-token` and update the secret.
+
+On the laptop, Claude is used when the `claude` program is on PATH (or `ACG_CLAUDE_BIN` points to it) and you're
+signed in. Settings: `ACG_USE_CLAUDE=0` turns it off; `ACG_CLAUDE_MODEL` picks a model (default: your plan's default).

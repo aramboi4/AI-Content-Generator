@@ -96,7 +96,7 @@ def pick_page(narration: str, device: str, pages: dict[str, dict[str, Path]], su
             "loan or utang -> the loans page; about a budget -> the budget page; "
             "about sharing with family or roommates -> the workspace home; about the product in general or "
             "trying it -> the landing page). Answer with one of these page names exactly: " + ", ".join(names),
-            ScreenPick).page.strip().lower()
+            ScreenPick, claude=False).page.strip().lower()
     except Exception as e:
         print(f"    couldn't match a page to the line ({type(e).__name__}) - using the script's pick")
         pick = ""

@@ -171,8 +171,14 @@ def make(args: argparse.Namespace) -> None:
         not_again.append(repeat)
         if draft == 2:
             _warn(f'The script may repeat an earlier video ("{repeat}"); 3 drafts in a row did.')
-    if writer_mod.LAST_WRITER != "Gemini":
-        _warn(f"Gemini was unavailable, so the script was written by the backup: {writer_mod.LAST_WRITER}.")
+    if os.getenv("GITHUB_ACTIONS") and writer_mod.USE_CLAUDE and not writer_mod.claude_available():
+        _warn("Claude didn't write the script: add the CLAUDE_CODE_OAUTH_TOKEN secret (from `claude setup-token`) "
+              "to use your Claude subscription. Gemini wrote it.")
+    elif writer_mod.CLAUDE_FAILED:
+        _warn(f"Claude couldn't write the script ({writer_mod.CLAUDE_FAILED}), so {writer_mod.LAST_WRITER} wrote it. "
+              "Check that your Claude subscription is active and the CLAUDE_CODE_OAUTH_TOKEN secret is current.")
+    elif writer_mod.LAST_WRITER not in ("Claude", "Gemini"):
+        _warn(f"Claude and Gemini were unavailable, so the script was written by the backup: {writer_mod.LAST_WRITER}.")
     if args.language == "tl":  # a native-speaker pass so nothing sounds like Google Translate
         writer = writer_mod.LAST_WRITER
         try:
