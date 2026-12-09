@@ -47,10 +47,11 @@ def compress_for_telegram(video: Path, out: Path, target_mb: float = 45) -> Path
     from .media import FFMPEG, probe_duration
 
     dur = max(probe_duration(video), 1)
-    v_kbps = int(target_mb * 8 * 1024 / dur) - 160  # leave room for 128k audio + container
+    v_kbps = int(target_mb * 8 * 1024 / dur) - 230  # leave room for the 192k audio + container
+    # The audio is copied as-is: re-encoding it again here lowered the quality of what gets posted.
     proc = subprocess.run([FFMPEG, "-hide_banner", "-loglevel", "error", "-y", "-i", str(video),
                            "-c:v", "libx264", "-preset", "medium", "-b:v", f"{v_kbps}k", "-maxrate", f"{v_kbps}k",
-                           "-bufsize", f"{v_kbps * 2}k", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k",
+                           "-bufsize", f"{v_kbps * 2}k", "-pix_fmt", "yuv420p", "-c:a", "copy",
                            "-movflags", "+faststart", str(out)], capture_output=True, text=True)
     return out if proc.returncode == 0 and out.exists() else None
 

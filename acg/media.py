@@ -347,9 +347,14 @@ def final_render(segments: list[Path], narration: Path, captions: Path, out: Pat
     if tracks:
         args += ["-stream_loop", "-1", "-i", str(random.choice(tracks))]
         af = (f"[2:a]volume={music_volume}[m];"
-              "[1:a][m]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[a]")
+              "[1:a][m]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[mix]")
     else:
-        af = "[1:a]anull[a]"
+        af = "[1:a]anull[mix]"
+    # Deliver standard platform audio: 48 kHz stereo (Kokoro speaks at 24 kHz mono) at TikTok/Reels/Shorts
+    # loudness (-14 LUFS, peaks under -1.5 dB). A quiet, 24 kHz mono track got boosted and resampled by TikTok
+    # when posting, which brought up the bass and added a "shhh" hiss. Rumble below 70 Hz is cut too.
+    af += (";[mix]highpass=f=70,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000,"
+           "aformat=sample_fmts=fltp:channel_layouts=stereo[a]")
     first = 3 if tracks else 2
     for i, (png, start, end, fade_in) in enumerate(cards):
         args += ["-loop", "1", "-framerate", str(FPS), "-t", f"{end:.3f}", "-i", png.name]
