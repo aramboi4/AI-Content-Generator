@@ -28,8 +28,10 @@ YT_API_KEY = os.getenv("YT_API_KEY", "")
 WEB_SEARCH = os.getenv("ACG_WEB_SEARCH", "0") == "1"
 MODEL = os.getenv("ACG_MODEL", "gemini-flash-latest")
 VOICE = os.getenv("ACG_VOICE", "en-US-AndrewNeural")
-# Inworld voices (free plan has limited minutes); tried in this order, then edge-tts, then Piper.
-INWORLD_API_KEY = os.getenv("INWORLD_API_KEY", "")
+# Inworld voices (Clive, Dennis). Off by default: the free credits were used up and don't refill, so every run
+# wasted a failing request. Set ACG_USE_INWORLD=1 (with INWORLD_API_KEY) after adding credits to use them again.
+USE_INWORLD = os.getenv("ACG_USE_INWORLD", "0") == "1"
+INWORLD_API_KEY = os.getenv("INWORLD_API_KEY", "") if USE_INWORLD else ""
 INWORLD_VOICES = [v.strip() for v in os.getenv("ACG_INWORLD_VOICES", "Clive,Dennis").split(",") if v.strip()]
 INWORLD_MODEL = os.getenv("ACG_INWORLD_MODEL", "inworld-tts-1.5-max")
 # Kokoro voice used in place of each Inworld voice (user picked am_adam, "Voice C", from samples).

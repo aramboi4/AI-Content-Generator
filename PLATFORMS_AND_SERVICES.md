@@ -17,7 +17,7 @@ Never put key values in this file.
 | **Cloudflare Workers AI** | [dash.cloudflare.com](https://dash.cloudflare.com) → Workers AI | Draws a realistic AI picture for every line of the video (FLUX.2 klein model). Check usage under **Workers AI → Usage by model type**. | `CF_ACCOUNT_ID`, `CF_API_TOKEN` | 10,000 neurons/day, resets 8:00 AM Manila. About 2,000–3,000 per video. |
 | **Pixabay** | [pixabay.com/api/docs](https://pixabay.com/api/docs/) | Free stock video clips, used only if AI images fail or the Cloudflare keys are missing. | `PIXABAY_API_KEY` | Free. |
 | **Pexels** | [pexels.com/api](https://www.pexels.com/api/) | Second stock video source. | `PEXELS_API_KEY` | Optional. Pexels paused new API keys, so it's not set up. |
-| **Inworld** | [platform.inworld.ai](https://platform.inworld.ai) | First-choice voice ("Clive" / "Dennis"). | `INWORLD_API_KEY` | Free credits used up, so videos use Kokoro below. Works again only if credits are added. |
+| **Inworld** | [platform.inworld.ai](https://platform.inworld.ai) | Optional voice ("Clive" / "Dennis"). **Off.** | `INWORLD_API_KEY` | Free credits used up and they don't refill monthly, so it's switched off and videos use Kokoro below. To use it again: add credits, then set `ACG_USE_INWORLD=1`. |
 
 ## Publishing and delivery
 
@@ -34,7 +34,7 @@ Never put key values in this file.
 
 | Tool | What it's used for |
 |---|---|
-| **Kokoro** (voice `am_adam`) | Main voice now that Inworld credits are gone. Downloaded once and cached. |
+| **Kokoro** (voice `am_adam`) | Main voice (Inworld is off). Downloaded once and cached. |
 | **Piper** (voice `en_US-ryan-medium`) | Backup voice if Kokoro fails. |
 | **faster-whisper** | Listens to the voice to time each caption word exactly. |
 | **FFmpeg** | Builds the final video: pictures, zoom, captions, logo, music. |
