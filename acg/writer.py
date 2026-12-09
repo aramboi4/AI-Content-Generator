@@ -84,7 +84,13 @@ CLAUDE_FAILED = ""  # why Claude couldn't write, if it couldn't (reported in Tel
 
 def _claude_program() -> str:
     import shutil
-    return CLAUDE_BIN or shutil.which("claude") or ""
+    from pathlib import Path
+    if CLAUDE_BIN or shutil.which("claude"):
+        return CLAUDE_BIN or shutil.which("claude")
+    # On the laptop: the copy that comes with the Claude Code VS Code extension (most recently installed first)
+    bundled = sorted((Path.home() / ".vscode" / "extensions").glob(
+        "anthropic.claude-code-*/resources/native-binary/claude*"), key=lambda p: p.stat().st_mtime, reverse=True)
+    return str(bundled[0]) if bundled else ""
 
 
 def claude_available() -> bool:
