@@ -173,4 +173,4 @@ Scripts are written with your Claude subscription (Pro or higher) through the Cl
    Make a new token with `claude setup-token` and update the secret.
 
 On the laptop, Claude is used when the `claude` program is on PATH (or `ACG_CLAUDE_BIN` points to it) and you're
-signed in. Settings: `ACG_USE_CLAUDE=0` turns it off; `ACG_CLAUDE_MODEL` picks a model (default: your plan's default).
+signed in. Settings: `ACG_USE_CLAUDE=0` turns it off; `ACG_CLAUDE_MODEL` picks a model (default: `claude-opus-5-5`, Opus 5.5).

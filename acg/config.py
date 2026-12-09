@@ -19,7 +19,7 @@ GEMINI_API_KEY_2 = os.getenv("GEMINI_API_KEY_2", "")  # optional backup key from
 # Scripts are written by Claude first, through the Claude Code CLI signed in with the user's Claude subscription
 # (CLAUDE_CODE_OAUTH_TOKEN from `claude setup-token`, or a local `claude` login); Gemini is the backup.
 USE_CLAUDE = os.getenv("ACG_USE_CLAUDE", "1") == "1"
-CLAUDE_MODEL = os.getenv("ACG_CLAUDE_MODEL", "")  # empty = the default model of the user's plan
+CLAUDE_MODEL = os.getenv("ACG_CLAUDE_MODEL", "claude-opus-5-5")  # Opus 5.5; set ACG_CLAUDE_MODEL= (empty) for the plan's default
 CLAUDE_BIN = os.getenv("ACG_CLAUDE_BIN", "")  # path to the claude program, if it isn't on PATH
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")  # free backup script writer (console.groq.com)
 PIXABAY_API_KEY = os.getenv("PIXABAY_API_KEY", "")
