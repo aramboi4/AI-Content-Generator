@@ -137,7 +137,8 @@ def make(args: argparse.Namespace) -> None:
     from . import voice as voice_mod, writer as writer_mod
     fast_voice = voice_mod.inworld_available()  # Clive/Dennis speak ~30% faster than the fallbacks
     writer_mod.VOICE_PACE = 1.3 if fast_voice else 1.0
-    print(f"    Inworld credits available: {'yes' if fast_voice else 'no'}")
+    if voice_mod.INWORLD_API_KEY:  # only when Inworld is switched on (ACG_USE_INWORLD=1); Kokoro is the voice
+        print(f"    Inworld credits available: {'yes' if fast_voice else 'no'}")
     STATE["stage"] = "script"
     print("2/6 Writing script, titles, captions and hashtags...")
     brief = ""
