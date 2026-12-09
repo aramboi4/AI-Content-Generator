@@ -347,7 +347,10 @@ def make(args: argparse.Namespace) -> None:
             reused = False
         clip = last_clip = clip or last_clip
         seg = workdir / f"seg_{i:02d}.mp4"
-        render_segment(clip, v["duration"], seg, zoom_out=i % 2 == 1)
+        # Long lines over a still picture get a second, closer shot so the picture keeps changing. Not when the
+        # app is on a phone or laptop screen: the closer framing could cut the screen off.
+        two = v["duration"] > 4.5 and not getattr(scene, "shows_app", False)
+        render_segment(clip, v["duration"], seg, zoom_out=i % 2 == 1, shots=2 if two else 1)
         segments.append(seg)
         words += [{**w, "start": w["start"] + t, "end": w["end"] + t, "scene": i} for w in v["words"]]
         t += v["duration"]
@@ -503,9 +506,9 @@ def main() -> None:
     m.add_argument("--cta-text", help='Ad ending shown on screen (default "Try it free at <WEBSITE>")')
     m.add_argument("--cta-voice", help="Ad ending as spoken (e.g. spell the site out for the voice)")
     m.add_argument("--topic", help="Specific topic; omit to let it pick from current trends")
-    m.add_argument("--seconds", type=int, default=45, help="Target length (default 45)")
-    m.add_argument("--min-seconds", type=int, default=30,
-                   help="Minimum length of the main content, not counting the outro (default 30)")
+    m.add_argument("--seconds", type=int, default=50, help="Target length (default 50)")
+    m.add_argument("--min-seconds", type=int, default=40,
+                   help="Minimum length of the main content, not counting the outro (default 40)")
     m.add_argument("--visuals", default="auto", choices=["auto", "ai", "stock"],
                    help="AI 3D scene images or stock footage (auto: AI when Cloudflare is set up)")
     m.add_argument("--seed", type=int, default=7, help="Image seed; change it for a different-looking character")

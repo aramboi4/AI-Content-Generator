@@ -28,20 +28,43 @@ def probe_duration(path: Path) -> float:
     return int(h) * 3600 + int(mnt) * 60 + float(s)
 
 
-def render_segment(clip: Path | None, duration: float, out: Path, zoom_out: bool = False) -> None:
-    """Loop/trim a clip or still image to `duration`, crop to vertical, with a slow zoom."""
-    d = f"{duration:.3f}"
-    factor = f"(1.08-0.08*t/{d})" if zoom_out else f"(1+0.08*t/{d})"
-    zoom = (f"scale={WIDTH}:{HEIGHT}:force_original_aspect_ratio=increase,crop={WIDTH}:{HEIGHT},fps={FPS},"
-            f"scale=w='trunc({WIDTH}*{factor}/2)*2':h=-2:eval=frame:flags=bicubic,"
-            f"crop={WIDTH}:{HEIGHT},setsar=1,setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709,format=yuv420p")  # identical settings in every segment
+def render_segment(clip: Path | None, duration: float, out: Path, zoom_out: bool = False, shots: int = 1) -> None:
+    """Loop/trim a clip or still image to `duration`, crop to vertical, with a slow zoom. shots=2 (still images)
+    cuts halfway to a closer framing of the same picture moving the other way, so the picture changes every few
+    seconds instead of sitting still for a whole line."""
+    def moving(d: float, out_: bool) -> str:
+        factor = f"(1.08-0.08*t/{d:.3f})" if out_ else f"(1+0.08*t/{d:.3f})"
+        return (f"fps={FPS},scale=w='trunc({WIDTH}*{factor}/2)*2':h=-2:eval=frame:flags=bicubic,"
+                f"crop={WIDTH}:{HEIGHT}")
+    cover = f"scale={WIDTH}:{HEIGHT}:force_original_aspect_ratio=increase,crop={WIDTH}:{HEIGHT}"
+    # Hold the last frame a moment, then stop at exactly the frame count of `duration` (rounded), so every
+    # segment's length matches its voice line whichever way it was made.
+    frames = ["-frames:v", str(int(duration * FPS + 0.5 + 1e-9))]
+    tail = (",tpad=stop_mode=clone:stop_duration=0.2,setsar=1,"
+            "setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709,format=yuv420p")
     if clip and clip.suffix.lower() in {".jpg", ".jpeg", ".png", ".webp"}:
         src = ["-loop", "1", "-framerate", str(FPS), "-i", str(clip)]
     elif clip:
         src = ["-stream_loop", "-1", "-i", str(clip)]
+        shots = 1  # moving footage already changes
     else:
         src = ["-f", "lavfi", "-i", f"color=c=0x111111:s={WIDTH}x{HEIGHT}:r={FPS}"]
-    _run([*src, "-t", f"{duration:.3f}", "-vf", zoom, "-an",
+        shots = 1
+    if shots == 2:
+        # Cut the same frames the one-shot version would make (so the segment's length is identical), at 55%.
+        k = int(duration * FPS * 0.55)
+        d1, d2 = k / FPS, duration - k / FPS
+        # The closer shot: 75% of the frame, centred a little above the middle, where faces and hands usually are.
+        close = f"crop=iw*0.75:ih*0.75:iw*0.125:ih*0.07,scale={WIDTH}:{HEIGHT}:flags=bicubic"
+        graph = (f"[0:v]{cover},fps={FPS},split=2[a][b];"
+                 f"[a]trim=end_frame={k},setpts=PTS-STARTPTS,{moving(d1, zoom_out)},setsar=1[a1];"
+                 f"[b]trim=start_frame={k},setpts=PTS-STARTPTS,{close},{moving(d2, not zoom_out)},setsar=1[b1];"
+                 f"[a1][b1]concat=n=2:v=1:a=0{tail}[v]")
+        _run([*src, "-t", f"{duration:.3f}", "-filter_complex", graph, "-map", "[v]", "-an", *frames,
+              "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-r", str(FPS), str(out)])
+        return
+    zoom = f"{cover},{moving(duration, zoom_out)}{tail}"  # identical settings in every segment
+    _run([*src, "-t", f"{duration:.3f}", "-vf", zoom, "-an", *frames,
           "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-r", str(FPS), str(out)])
 
 

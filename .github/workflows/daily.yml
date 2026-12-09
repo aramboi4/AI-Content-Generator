@@ -163,7 +163,7 @@ jobs:
           args=(--niche "$NICHE" --style "$STYLE" --publish-slot "$PUBLISH")
           if [ "$STYLE" = "ad" ]; then
             export ACG_TREND_REGION=PH   # ads target the Philippines first, in natural Filipino (Taglish)
-            args+=(--brief ads/logexpense.md --website logexpense.site --seconds 30 --language tl
+            args+=(--brief ads/logexpense.md --website logexpense.site --seconds 40 --min-seconds 32 --language tl
                    --cta-text "subukan nang libre sa logexpense.site"
                    --cta-voice "Subukan nang libre sa log expense dot site.")
           fi

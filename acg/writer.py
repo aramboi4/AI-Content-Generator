@@ -208,7 +208,8 @@ class YouTubePost(BaseModel):
 
 
 class SocialPost(BaseModel):
-    on_screen_title: str = Field(description="Short text-overlay/cover title (max 6 words)")
+    on_screen_title: str = Field(description=(
+        "Max 6 words, shown over the first 3 seconds and used as the cover: a curiosity hook, not a topic label"))
     caption: str = Field(description="Full post caption, ending with the hashtags (they must appear in this text)")
     hashtags: list[str] = Field(description="The hashtags used, each starting with '#'")
 
@@ -265,14 +266,16 @@ def research_trends(niche: str, topic: str | None) -> str:
 
 
 STYLE_RULES = {
-    "facts": """- 5-8 scenes, about {words} words of narration total.
+    "facts": """- 7-10 scenes, about {words} words of narration total.
 - Scene 1 is the hook and must stop the scroll within 2 seconds (hook type for this video is given below).
-- One fact per scene, building to the most surprising one last.
+- One fact per scene, building to the most surprising one last. Early on (scene 1 or 2), promise that the last
+  fact is the strangest, in natural words, and keep that promise.
 - Facts must be accurate and widely verifiable; skip anything you are unsure of.
 - {ending}""",
-    "story": """- 6-9 scenes, about {words} words of narration total, told as one short story.
+    "story": """- 7-11 scenes, about {words} words of narration total, told as one short story.
 - Scene 1 is the hook and must pull the viewer in within 2 seconds (hook type for this video is given below).
 - Structure: setup -> struggle -> turning point -> lesson. Keep the lesson to one sentence at the end.
+  Hold back how it turned out until the turning point, so the viewer has to stay to find out.
 - Warm, simple, emotional language; no cliches like "little did they know".
 - If it's about a real person or event, every detail must be true and well documented. Never invent dramatic
   moments, weather, dangers or dialogue for effect; the true events are the story.
@@ -280,9 +283,12 @@ STYLE_RULES = {
   varied wording (e.g. "Legend says...", "As the parable goes...", "In a village somewhere, the tale says..."),
   and topic must start with "Parable:". Never present an invented story as true.
 - {ending}""",
-    "ad": """- 5-7 scenes, about {words} words of narration total: a short ad for the product in the brief below.
-- Structure: hook (a relatable money problem) -> the frustration -> the product as the simple fix,
-  showing 1-2 specific features from the brief -> a payoff line. The spoken call to action (website) is added
+    "ad": """- 6-8 scenes, about {words} words of narration total: a short ad for the product in the brief below.
+- Structure: hook (a relatable money problem, in the viewer's own words, in the first 2 seconds) -> make it
+  sting with one specific, familiar moment -> the product as the simple fix, on screen by scene 3 or 4,
+  showing 1-2 specific features from the brief -> the concrete result (what's different now: no more
+  arguing, everyone sees the same numbers, the due date isn't missed) -> a payoff line.
+- The viewer should feel "that's me" in scene 1. Never open with the product name or with "Introducing". The spoken call to action (website) is added
   automatically after your last scene, so don't say the website or "link in bio" yourself.
 - Pick ONE angle for this ad (a specific audience + problem + feature) and put it in `topic`, e.g.
   "Ad: roommates arguing over who paid the electric bill -> shared workspace".
@@ -349,6 +355,36 @@ HOOKS = {
         "a surprising, everyday money moment the viewer recognizes",
         "a 'here's how we finally stopped fighting about money' opener",
     ],
+}
+
+
+# Keeping viewers watching to the end: Shorts and TikTok show a video to more people when most viewers stay.
+RETENTION_RULES = {
+    "en": """- Keep viewers to the end (they swipe away in the first 2 seconds, and again whenever nothing new
+  happens):
+  - Scene 1 (the hook) is at most 12 words and opens a question the viewer wants answered. Answer it only near
+    the end. No intro, greeting or background before the hook.
+  - Every 2-3 scenes, end a scene with a short re-hook that raises the stakes or promises something better
+    ahead (e.g. "But that's not even the strange part.", "Then it got worse.", "Wait for the last one.").
+    Vary the wording; never use the same one twice in a video.
+  - Every scene adds something new: no filler, no repeating what was already said.
+  - The final scene pays off the hook, so the ending feels earned and leads naturally back to the start.
+  - on_screen_title (shown over the first 3 seconds) is a curiosity line that makes the viewer want the answer
+    (e.g. "He was 14. Nobody believed him.", "This one sounds fake"), not a plain topic label, and not the
+    same words as the first line.
+""",
+    "tl": """- Keep viewers to the end (they swipe away in the first 2 seconds, and again whenever nothing new
+  happens):
+  - Scene 1 (the hook) is at most 12 words and opens a question the viewer wants answered. Answer it only near
+    the end. No intro, greeting or background before the hook.
+  - Every 2-3 scenes, end a scene with a short re-hook in natural Taglish that raises the stakes or promises
+    something better ahead (e.g. "Pero teka, may mas malala pa.", "Dito na nagbago ang lahat.", "Hintayin
+    mo 'yung huli."). Vary the wording; never use the same one twice in a video.
+  - Every scene adds something new: no filler, no repeating what was already said.
+  - The final scene pays off the hook, so the ending feels earned.
+  - on_screen_title (shown over the first 3 seconds) is a curiosity line in Taglish that makes the viewer want
+    the answer, not a plain topic label, and not the same words as the first line.
+""",
 }
 
 
@@ -538,7 +574,7 @@ Trend research (collected today):
 Script rules:
 {STYLE_RULES[style].format(words=words, ending=ENDING_RULES.get(style, {}).get(ending, ''), screens=screens)}
 - Hook type for this video: {hook}.
-- Never open with "Did you know", "There's an old story", "Have you ever", "Imagine", or "Think again".
+{RETENTION_RULES.get(language, RETENTION_RULES["en"])}- Never open with "Did you know", "There's an old story", "Have you ever", "Imagine", or "Think again".
 {"- Recent openings - don't reuse their wording or sentence pattern:" + chr(10) + recent if recent else ""}
 {FILIPINO_RULES if language == "tl" else "- Plain spoken English, short sentences, no emojis, no stage directions."}
 - No "in this video".
