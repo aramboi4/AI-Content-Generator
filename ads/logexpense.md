@@ -1,7 +1,8 @@
 # LogExpense – product brief for ads
 
-Source: github.com/aramboi4/expense-tracker-saas, read 2026-12-09 at commit 42f7dfd (landing, About,
-Plans & Perks, Try Our App pages, plan limits in backend/app/utils/subscription.py, and CLAUDE.md).
+Source: github.com/aramboi4/expense-tracker-saas, read 2026-12-13 at commit d85ae31 (landing, About,
+Plans & Perks, Try Our App and Guides pages, Privacy Policy, plan limits in backend/app/utils/subscription.py,
+and CLAUDE.md).
 Only claims listed here may be used in ads. Update this file when the product changes.
 
 **Website:** logexpense.site (say it as "log expense dot site")
@@ -15,7 +16,7 @@ Metro Manila actually talk, never word-for-word translated English, and uses Fil
 - Paying back utang to relatives or friends, or lending to family
 - Splitting the Meralco/water bill and rent with roommates or in a boarding house/bedspace
 - Family budgets for groceries, tuition, and padala from an OFW family member
-- Keeping track of GCash, Maya, bank and cash balances in one place (entered manually)
+- Keeping track of GCash, Maya, bank and cash balances in one place (entered manually), including the cash in your wallet
 - Credit card due dates and shared subscriptions (Netflix, Spotify, YouTube Premium)
 - Amounts in pesos (₱)
 Captions are in the same natural Taglish and should mix Filipino hashtags (e.g. #budgetingph,
@@ -34,21 +35,39 @@ Never claim that all data, amounts, or everything entered is encrypted.
 
 ## Features (all available today)
 - **Shared workspaces** with Admin and Collaborator roles; invite people by email. Everyone in a workspace sees the same numbers.
+  Anyone, Collaborators included, can create their own workspace from the Create New card on Home (Admin of up to 5).
+  A new workspace opens right away, with its timezone and currency already matching where you are (e.g. ₱ in the Philippines).
+- **Easy start:** a "Get started" checklist at the top of a new workspace (for its Admin) walks you through setup step by
+  step: watch the tutorials, add your accounts, add expense categories (e.g. Groceries, Medicine), log your first
+  transaction, set your monthly budgets. Tick each step; the card goes away when it's done.
+- **Cash on Hand:** a built-in Cash account type for the money in your wallet. "+ Add Cash on Hand" on the checklist: type
+  how much cash you have and a "Cash on Hand" account is made for you. Banks, e-wallets, credit cards and
+  subscriptions like Netflix are added the same way ("+ Add bank / e-wallet / other"); a starting balance can be zero.
 - **Payments/Transactions:** log each payment ("+ Log New"); the history reads like a group chat, grouped by date, showing who logged each payment.
 - **Loan tracking** with automatic due-date reminders and a full payment history. Loan status (Not Started, Active, Fully Paid) updates itself from payments.
 - **Credit card bills** are tracked with the loans, with a reminder when a bill is created and when it's due.
 - **Smart budgets** that auto-populate from your accounts and loans, so there's nothing to rebuild every month.
 - **Monthly Summary** (dashboard): account balances with a total, subscriptions, living expenses, budget usage, and loans at a glance.
+  Tap a figure to see the transactions behind it. (Credit accounts aren't added to the balance total, since that's money owed.)
 - **Scheduled transactions:** set a payment once and it logs itself automatically, once, monthly, or yearly (visible only to the person who set it up).
 - **Monthly statements:** a permanent snapshot of the month's summary, made automatically at the end of each month, viewable and downloadable as a PDF.
-- **Notifications** for due payments, budget thresholds and who just paid, in-app, by email, and as push notifications on your phone or browser. A daily reminder to log your payments.
+- **Notifications** for due payments (a loan or subscription due with no payment recorded), budget alerts when the monthly
+  expense budget crosses 50%, 75%, 90% and 100%, and who just paid, in-app, by email, and as push notifications on your
+  phone or browser. A daily reminder to log your payments.
 - **Receipts & attachments (Plus and Pro):** snap or upload a receipt photo or PDF for any transaction or loan, compressed and stored privately.
 - **Privacy:** only you and the members you invite to a workspace can see its data. It never connects to real bank or e-wallet accounts; everything is entered manually. Workspace, account, account-owner and loan names are encrypted in the database, so even someone with database access sees scrambled text. Attachments are stored privately, never at a public link.
+  - **Daily backups:** all app data is backed up automatically every night to private storage, so records can be recovered
+    if something goes wrong. (Backups are kept 4 days. Don't promise anything beyond "backed up every night".)
+- **Record keeping only:** LogExpense never pays your bills, subscriptions or loans and never connects to your bank or
+  e-wallet. You pay them yourself as usual, then log the payment so everyone's records stay up to date. Never imply the
+  app pays, sends or moves money.
   - Amounts, dates and expense remarks are NOT encrypted (they're protected by login/workspace access). Never say "all your data is encrypted" or "everything you enter is encrypted".
-- **Account security:** sign in with Google, optional 2-step verification with an authenticator app, and fingerprint/face sign-in in the Android app.
+- **Account security:** sign in with Google, optional 2-step verification with an authenticator app, and fingerprint sign-in in the Android app (fingerprint only; don't say face).
 - **E-wallets and banks as accounts:** you can track GCash, Maya, bank and cash balances by entering them manually (no linking).
 - **Currency:** each workspace has its own currency symbol (e.g. ₱).
-- **Video tutorials** in English and Filipino in the app's Guides.
+- **Video tutorials** in English and Filipino in the app's Guides, plus written guides.
+- **Dark mode:** switch between light and dark in Profile Settings.
+- **Deleting an account keeps its history:** past transactions keep the deleted account's name.
 - **Where it works:** any browser on a phone or computer (logexpense.site). On iPhone: open it in Safari and Add to Home Screen to get push reminders. Android app: on Google Play in Early Access (testers only for now).
 
 ## Plans
