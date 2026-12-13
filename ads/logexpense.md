@@ -62,7 +62,7 @@ Never claim that all data, amounts, or everything entered is encrypted.
   e-wallet. You pay them yourself as usual, then log the payment so everyone's records stay up to date. Never imply the
   app pays, sends or moves money.
   - Amounts, dates and expense remarks are NOT encrypted (they're protected by login/workspace access). Never say "all your data is encrypted" or "everything you enter is encrypted".
-- **Account security:** sign in with Google, optional 2-step verification with an authenticator app, and fingerprint sign-in in the Android app (fingerprint only; don't say face).
+- **Account security:** sign in with Google, optional 2-step verification with an authenticator app, and fingerprint or face sign-in in the Android app (it uses the phone's own biometric unlock, whichever is set up; the setting is called "Fingerprint Sign-in").
 - **E-wallets and banks as accounts:** you can track GCash, Maya, bank and cash balances by entering them manually (no linking).
 - **Currency:** each workspace has its own currency symbol (e.g. ₱).
 - **Video tutorials** in English and Filipino in the app's Guides, plus written guides.
