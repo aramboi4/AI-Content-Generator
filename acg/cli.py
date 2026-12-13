@@ -199,6 +199,17 @@ def make(args: argparse.Namespace) -> None:
         except Exception as e:
             _warn(f"The Filipino wording check was skipped ({type(e).__name__}); the first draft was used.")
         writer_mod.LAST_WRITER = writer
+    # The title must ask the question the script answers (once a title asked why trains came before bicycles,
+    # and the video explained why the bicycle was invented instead).
+    try:
+        gap = writer_mod.fix_payoff(pkg, args.language)
+        if gap:
+            print(f"    title fixed to match the script: {gap}")
+            print(f'      -> "{pkg.youtube.title}" / "{pkg.tiktok.on_screen_title}"')
+        else:
+            print("    title and ending match")
+    except Exception as e:  # checker unavailable: keep the draft
+        print(f"    title/ending check skipped ({type(e).__name__})")
     if args.style != "ad":  # the matching call to action is added below; drop any the model wrote itself
         from .writer import strip_cta
         pkg.scenes[-1].narration = strip_cta(pkg.scenes[-1].narration)

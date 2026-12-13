@@ -208,7 +208,8 @@ class Scene(BaseModel):
 
 
 class YouTubePost(BaseModel):
-    title: str = Field(description="Max 90 chars, curiosity-driven, ends with #Shorts")
+    title: str = Field(description=(
+        "Max 90 chars, curiosity-driven, ends with #Shorts; asks only a question the script answers"))
     description: str = Field(description="2-3 lines + hashtags on the last line")
     tags: list[str] = Field(description="10-15 search tags, no '#'")
 
@@ -380,6 +381,9 @@ RETENTION_RULES = {
     Vary the wording; never use the same one twice in a video.
   - Every scene adds something new: no filler, no repeating what was already said.
   - The final scene pays off the hook, so the ending feels earned and leads naturally back to the start.
+  - The hook, on_screen_title and YouTube title all promise the SAME answer, and the script gives exactly that
+    answer, stated plainly. If the title asks "Why did X happen?", the ending says why X happened, not a
+    different fact about the topic. Write the ending first, then the title and hook that lead to it.
   - on_screen_title (shown over the first 3 seconds) is a curiosity line that makes the viewer want the answer
     (e.g. "He was 14. Nobody believed him.", "This one sounds fake"), not a plain topic label, and not the
     same words as the first line.
@@ -393,6 +397,8 @@ RETENTION_RULES = {
     mo 'yung huli."). Vary the wording; never use the same one twice in a video.
   - Every scene adds something new: no filler, no repeating what was already said.
   - The final scene pays off the hook, so the ending feels earned.
+  - The hook, on_screen_title and YouTube title all promise the SAME answer, and the script gives exactly that
+    answer, stated plainly. If the title asks "Bakit...?", the ending says exactly why.
   - on_screen_title (shown over the first 3 seconds) is a curiosity line in Taglish that makes the viewer want
     the answer, not a plain topic label, and not the same words as the first line.
 """,
@@ -481,6 +487,45 @@ def find_repeat(pkg: VideoPackage, style: str, past: list[str]) -> str:
     if m and 1 <= int(m.group()) <= len(past):
         return past[int(m.group()) - 1]
     return found if found in past else next((t for t in past if found and found.lower() in t.lower()), "")
+
+
+class PayoffCheck(BaseModel):
+    pays_off: bool = Field(description="True if the script clearly answers what the titles and hook promise")
+    problem: str = Field(default="", description="If not: what is promised and what the script answers instead")
+    youtube_title: str = Field(default="", description="If not: a new YouTube title the script does answer")
+    on_screen_title: str = Field(default="", description="If not: a new on-screen title (max 6 words)")
+
+
+def fix_payoff(pkg: VideoPackage, language: str = "en") -> str:
+    """Checks that the script answers the question its titles and hook raise (a title asking "Why trains came
+    before bicycles" with a script explaining why the bicycle was invented doesn't). If it doesn't, the titles
+    are changed to promise what the script does answer (the narration is left alone).
+    Returns what was wrong, or "" if it was fine. Raises if no writer is available."""
+    lines = "\n".join(f"  {i}. {s.narration}" for i, s in enumerate(pkg.scenes, 1))
+    prompt = (f'YouTube title: "{pkg.youtube.title}"\nOn-screen title (first 3 seconds): '
+              f'"{pkg.tiktok.on_screen_title}"\nScript, one line per scene:\n{lines}\n\n'
+              "A viewer reads the titles and hears the first line, then watches to the end for the answer. "
+              "Does the script actually give the answer the titles and first line promise, stated clearly (the same "
+              "question, not a related fact about the same topic)? Be strict. If yes, set pays_off true and leave the "
+              "rest empty. If not, explain the gap in problem, and write a new youtube_title (max 90 chars, curiosity-"
+              "driven, ending with #Shorts) and on_screen_title (max 6 words, no emojis) that promise exactly what the "
+              "script answers. "
+              + ("Write in the same natural Filipino (Taglish) as the script." if language == "tl" else ""))
+    global LAST_WRITER
+    writer = LAST_WRITER  # keep reporting who wrote the script, not who did this check
+    try:
+        check = _structured(prompt, PayoffCheck)
+    finally:
+        LAST_WRITER = writer
+    if check.pays_off:
+        return ""
+    if check.youtube_title.strip():
+        title = check.youtube_title.strip()
+        pkg.youtube.title = title if title.endswith("#Shorts") else f"{title} #Shorts"
+    if check.on_screen_title.strip():
+        pkg.tiktok.on_screen_title = re.sub(r"[\U0001F000-\U0001FFFF\u2600-\u27BF\uFE0F]", "",
+                                            check.on_screen_title).strip()
+    return check.problem.strip() or "the titles promised something the script didn't answer"
 
 
 def similar_ad(pkg: VideoPackage, past_scripts: list[str]) -> str:
