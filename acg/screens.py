@@ -95,7 +95,7 @@ def pick_page(narration: str, device: str, pages: dict[str, dict[str, Path]], su
             "summary living expenses page; about bank, e-wallet or cash balances -> an accounts page; about a "
             "loan or utang -> the loans page; about a budget -> the budget page; "
             "about sharing with family or roommates -> the workspace home; about getting started, setting up, or adding "
-            "the cash in your wallet (Cash on Hand) -> the get-started checklist page, if there is one; about the product in general or "
+            "the cash in your wallet (Cash on Hand) -> the workspace hub get started page; about the product in general or "
             "trying it -> the landing page). Answer with one of these page names exactly: " + ", ".join(names),
             ScreenPick, claude=False).page.strip().lower()
     except Exception as e:
