@@ -71,7 +71,7 @@ To change the logo, replace `assets/brand/logo_original.png` and ask Claude to r
 | 18:20 (retry 19:10) | story, kind animals or kindness tradition | 20:00 |
 | Saturday 09:30 (retry 10:45) | LogExpense ad (~30s) (pause with `ADS_PAUSED: "true"` in the workflow) | Saturday 12:00 |
 
-The runs are started by cron-job.org (see *On-time runs* below); the workflow has no GitHub schedule, because GitHub starts scheduled runs 2-7 hours late. A run that finishes before the slot schedules the YouTube video for the slot; a run that's later than that posts it right away (never the next day). The retry only makes a video if the first run didn't upload one. Telegram shows "📅 Post on TikTok/Instagram: <day, time>" for every video. `history.json` is committed after each run so topics don't repeat. For TikTok/Instagram, open the run under the repo's **Actions** tab: the posting guide is shown on the run page, and the video is under **Artifacts** (kept 2 days, then deleted by `cleanup.yml`).
+The runs are started by cron-job.org (see *On-time runs* below); the workflow has no GitHub schedule, because GitHub starts scheduled runs 2-7 hours late. A run that finishes before the slot schedules the YouTube video for the slot; a run that's later than that posts it right away (never the next day). The retry re-runs the first run's failed jobs if it failed or timed out, and does nothing if it worked. Telegram shows "📅 Post on TikTok/Instagram: <day, time>" for every video. `history.json` is committed after each run so topics don't repeat. For TikTok/Instagram, open the run under the repo's **Actions** tab: the posting guide is shown on the run page, and the video is under **Artifacts** (kept 2 days, then deleted by `cleanup.yml`).
 
 Setup: GitHub repo → **Settings → Secrets and variables → Actions → New repository secret**, add:
 
@@ -84,7 +84,7 @@ To test without waiting: Actions → **Daily videos** → **Run workflow** (leav
 
 ### On-time runs (cron-job.org, free)
 
-GitHub's own schedules start hours late, so cron-job.org starts every run at the exact time by calling GitHub's API. Every automatic run first checks `history.json` and does nothing if that video was already uploaded in the last 9 hours, so a retry never makes a second video.
+GitHub's own schedules start hours late, so cron-job.org starts every run at the exact time by calling GitHub's API. A retry sends the same request as the first run; the workflow's `check` job finds the first run of the last 3 hours and, if it failed or timed out, presses "Re-run failed jobs" on it (the video job starts again from the beginning, in the first run's page). If it worked, nothing happens. If the first run never started, the retry makes the video itself. Automatic runs also check `history.json` and never remake a video uploaded in the last 9 hours.
 
 1. **GitHub token:** github.com → your photo → **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**. Name it `cron-job`, set an expiration, **Repository access → Only select repositories → AI-Content-Generator**, **Permissions → Repository permissions → Actions: Read and write**. Copy the token.
 2. **cron-job.org:** sign up free, then **Create cronjob** for each row below:
@@ -107,7 +107,7 @@ Runs start a little after the hour or half hour on purpose, to stay clear of oth
 
 **Cleanup of old runs:** one more job, once a day (e.g. 11:37), with the same headers but URL `.../actions/workflows/cleanup.yml/dispatches` and body `{"ref":"main","inputs":{"keep_days":"2"}}` (days of runs to keep; 2 if left out). Saved videos expire after 3 days regardless (`retention-days` in `daily.yml`).
 
-A successful call returns status `204` (or `200`) and a new run appears under **Actions**. The retry jobs cost nothing when the first run worked: they see the upload and stop within a minute.
+A successful call returns status `204` (or `200`) and a new run appears under **Actions**. When the first run worked, the retry stops within a minute.
 
 **One-off extra ad** (e.g. on a Sunday): add a cron-job with body `{"ref":"main","inputs":{"run":"ad"}}` for that date at 09:30, and delete it afterwards (or run it by hand: Actions → Daily videos → Run workflow → run: `ad`). It goes public at 12:00 that day.
 
