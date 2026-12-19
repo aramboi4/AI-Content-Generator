@@ -93,7 +93,7 @@ jobs:
     needs: check
     if: needs.check.outputs.make == 'true'
     runs-on: ubuntu-24.04   # pinned: ubuntu-latest moves to Ubuntu 26 from Oct 19, 2026
-    timeout-minutes: 45
+    timeout-minutes: 90   # making a video has taken 12 to 45+ minutes
     env:
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}   # Claude subscription: writes the scripts
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
