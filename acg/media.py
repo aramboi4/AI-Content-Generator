@@ -353,15 +353,17 @@ def render_card(text: str, out: Path, style: str = "classic", center_y: int | No
 
 def final_render(segments: list[Path], narration: Path, captions: Path, out: Path, music_volume: float = 0.10,
                  cards: list[tuple[Path, float, float, bool]] = (),
-                 pop: tuple[Path, float, float, int] | None = None) -> None:
-    """cards: (png, start, end, fade_in) overlays such as the title and the follow-for-more box.
+                 pop: tuple[Path, float, float, int] | None = None, tracks: list[Path] | None = None) -> None:
+    """tracks: background music to pick from; None uses assets/music, an empty list means no music.
+    cards: (png, start, end, fade_in) overlays such as the title and the follow-for-more box.
     pop: (png, start, end, center_y) - an image that pops in CapCut-style (zooms up from tiny with a
     slight overshoot, then settles), centered horizontally at center_y. Used for the channel logo."""
     workdir = out.parent
     listfile = workdir / "segments.txt"
     listfile.write_text("".join(f"file '{p.name}'\n" for p in segments), encoding="utf-8")
 
-    tracks = sorted(p for p in MUSIC_DIR.glob("*") if p.suffix.lower() in {".mp3", ".m4a", ".wav"}) if MUSIC_DIR.exists() else []
+    if tracks is None:
+        tracks = sorted(p for p in MUSIC_DIR.glob("*") if p.suffix.lower() in {".mp3", ".m4a", ".wav"}) if MUSIC_DIR.exists() else []
     args = ["-reinit_filter", "0", "-f", "concat", "-safe", "0", "-i", listfile.name, "-i", narration.name]
     fonts = os.path.relpath(FONTS_DIR, workdir).replace("\\", "/")
     # Segments must look identical to FFmpeg; a mid-stream change (e.g. pixel shape or color tags) made it

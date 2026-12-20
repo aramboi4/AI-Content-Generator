@@ -122,24 +122,31 @@ def _estimate_words(text: str, duration: float) -> list[dict]:
 _whisper: dict = {}  # model name -> loaded model
 
 
-def _timed_words(text: str, audio: Path, language: str = "en") -> list[dict]:
+def _hear(audio: Path, language: str = "en", prompt: str | None = None) -> list:
+    """The words Whisper hears in the audio, each with .word, .start and .end (seconds)."""
+    name = "base.en" if language == "en" else "base"  # the multilingual model handles Filipino
+    if name not in _whisper:
+        from faster_whisper import WhisperModel
+        WHISPER_DIR.mkdir(parents=True, exist_ok=True)
+        _whisper[name] = WhisperModel(name, device="cpu", compute_type="int8", download_root=str(WHISPER_DIR))
+    # Decode with FFmpeg and pass raw samples: faster-whisper's own file decoding breaks on PyAV 19.
+    raw = subprocess.run([FFMPEG, "-v", "error", "-i", str(audio), "-f", "s16le", "-ac", "1", "-ar", "16000", "-"],
+                         capture_output=True, check=True).stdout
+    samples = np.frombuffer(raw, np.int16).astype(np.float32) / 32768
+    segments, _ = _whisper[name].transcribe(samples, language=language, word_timestamps=True, beam_size=1,
+                                            initial_prompt=prompt)
+    return [w for seg in segments for w in seg.words]
+
+
+def _timed_words(text: str, audio: Path, language: str = "en", heard: list | None = None) -> list[dict]:
     """Word timings for engines that don't report them (Kokoro, Piper, Gemini): Whisper listens to the audio to
     find when each word is spoken, while the words themselves always come from the script. Words Whisper missed
-    are placed between their neighbours. Falls back to an estimate if Whisper isn't available."""
+    are placed between their neighbours. Falls back to an estimate if Whisper isn't available.
+    heard: what _hear already returned for this audio, if the caller has listened to it."""
     duration = probe_duration(audio)
-    name = "base.en" if language == "en" else "base"  # the multilingual model handles Filipino
     try:
-        if name not in _whisper:
-            from faster_whisper import WhisperModel
-            WHISPER_DIR.mkdir(parents=True, exist_ok=True)
-            _whisper[name] = WhisperModel(name, device="cpu", compute_type="int8", download_root=str(WHISPER_DIR))
-        # Decode with FFmpeg and pass raw samples: faster-whisper's own file decoding breaks on PyAV 19.
-        raw = subprocess.run([FFMPEG, "-v", "error", "-i", str(audio), "-f", "s16le", "-ac", "1", "-ar", "16000", "-"],
-                             capture_output=True, check=True).stdout
-        samples = np.frombuffer(raw, np.int16).astype(np.float32) / 32768
-        segments, _ = _whisper[name].transcribe(samples, language=language, word_timestamps=True, beam_size=1,
-                                          initial_prompt=text)
-        heard = [w for seg in segments for w in seg.words]
+        if heard is None:
+            heard = _hear(audio, language, text)
     except Exception as e:
         print(f"    Whisper timing unavailable ({type(e).__name__}) - estimating caption timing.")
         return _estimate_words(text, duration)

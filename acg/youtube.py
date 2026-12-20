@@ -2,6 +2,7 @@
 import os
 from pathlib import Path
 
+from google.auth.exceptions import RefreshError
 from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import InstalledAppFlow
@@ -21,8 +22,13 @@ def _credentials() -> Credentials:
     if creds and creds.valid:
         return creds
     if creds and creds.expired and creds.refresh_token:
-        creds.refresh(Request())
-    else:
+        try:
+            creds.refresh(Request())
+        except RefreshError:  # the saved sign-in ended: on the laptop, sign in again in the browser
+            if os.getenv("CI"):
+                raise
+            creds = None
+    if not (creds and creds.valid):
         if os.getenv("CI"):
             raise RuntimeError("YouTube token is missing or revoked - re-run the local sign-in and update the YT_TOKEN_JSON secret.")
         if not YT_CLIENT_SECRET.exists():
