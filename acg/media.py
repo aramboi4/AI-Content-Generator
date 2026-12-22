@@ -307,10 +307,12 @@ def make_thumbnail(video: Path, out: Path, first_segment: Path | None = None, ti
 
 
 def render_card(text: str, out: Path, style: str = "classic", center_y: int | None = None,
-                top: int = 330, font_size: int = 92, max_width: int = 900, keep_case: bool = False) -> Path:
+                top: int = 330, font_size: int = 92, max_width: int = 900, keep_case: bool = False,
+                second: str = "") -> Path:
     """One rounded purple box with the text wrapped and centered inside it (full-frame transparent PNG).
     Drawn as a single shape, so multi-line text never produces overlapping per-line boxes.
-    keep_case: show the text exactly as written instead of in capitals."""
+    keep_case: show the text exactly as written instead of in capitals.
+    second: a smaller line under the text, in the same box (e.g. "PART 2")."""
     from PIL import Image, ImageDraw, ImageFont
 
     font = ImageFont.truetype(str(FONTS_DIR / ("Anton-Regular.ttf" if style == "bold" else "ArchivoBlack-Regular.ttf")),
@@ -331,6 +333,12 @@ def render_card(text: str, out: Path, style: str = "classic", center_y: int | No
     line_h = ascent + descent
     box_w = int(max(draw.textlength(l, font=font) for l in lines)) + 2 * pad_x
     box_h = len(lines) * line_h + (len(lines) - 1) * gap + 2 * pad_y + (14 if _is_url(lines[-1]) else 0)  # room under a red URL box
+    if second:
+        small = ImageFont.truetype(font.path, max(20, int(font_size * 0.6)))
+        second = second if keep_case else caps(second)
+        s_asc, s_desc = small.getmetrics()
+        box_w = max(box_w, int(draw.textlength(second, font=small)) + 2 * pad_x)
+        box_h += gap + s_asc + s_desc
     x0 = (WIDTH - box_w) // 2
     y0 = (center_y - box_h // 2) if center_y is not None else top
     img = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
@@ -347,6 +355,8 @@ def render_card(text: str, out: Path, style: str = "classic", center_y: int | No
             d.text((x, y), word, font=font, fill="white")
             x += ww + space
         y += line_h + gap
+    if second:
+        d.text(((WIDTH - d.textlength(second, font=small)) / 2, y), second, font=small, fill=(255, 255, 255, 225))
     img.save(out)
     return out
 
