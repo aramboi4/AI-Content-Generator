@@ -1,9 +1,11 @@
 import os
+import sys
 from pathlib import Path
 
 from dotenv import load_dotenv
 
-ROOT = Path(__file__).resolve().parent.parent
+# A packed (PyInstaller) program keeps .env, the sign-ins and assets next to its .exe.
+ROOT = Path(sys.executable).parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent.parent
 load_dotenv(ROOT / ".env")
 
 OUTPUT_DIR = ROOT / "output"
