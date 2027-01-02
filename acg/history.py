@@ -52,11 +52,11 @@ def recent_outros(n: int = 6) -> list[str]:
 
 
 def uploaded_recently(style: str, hours: float) -> dict | None:
-    """The most recent video of `style` uploaded to YouTube in the last `hours`, if any (used by the
+    """The most recent video of `style` uploaded to YouTube (an ad: made) in the last `hours`, if any (used by the
     retry runs to skip when the normal run already succeeded)."""
     cutoff = datetime.now(timezone.utc) - timedelta(hours=hours)
     for e in reversed(load()):
-        if e.get("style") == style and e.get("youtube") and e.get("date_utc"):
+        if e.get("style") == style and (e.get("youtube") or style == "ad") and e.get("date_utc"):
             if datetime.fromisoformat(e["date_utc"]) >= cutoff:
                 return e
     return None

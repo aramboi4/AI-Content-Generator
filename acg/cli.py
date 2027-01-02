@@ -445,7 +445,10 @@ def make(args: argparse.Namespace) -> None:
 
     url, publish_at = None, None
     STATE["stage"] = "upload"
-    if args.upload:
+    if args.upload and args.style == "ad":
+        # Ads are posted only on the product's Facebook page, by hand from the phone - never on YouTube.
+        print("6/6 Skipping YouTube upload (ads go only to the Facebook page).")
+    elif args.upload:
         print("6/6 Uploading to YouTube...")
         from .youtube import upload
         publish_at = _publish_at(args)
@@ -477,9 +480,13 @@ def make(args: argparse.Namespace) -> None:
     if notify.enabled():
         print("    Sending video + captions to Telegram...")
         try:
-            notify.send_video(video, pkg, url, _local_time(publish_at) if publish_at else None,
-                              posting_guide=notify.PH_POSTING_GUIDE.replace("logexpense.site", args.website)
-                              if args.style == "ad" else None)
+            if args.style == "ad":  # Facebook page only: its caption, its posting time and its guide
+                slot = _publish_at(args)
+                notify.send_video(video, pkg, None, _local_time(slot) if slot else None,
+                                  posting_guide=notify.FB_POSTING_GUIDE.replace("logexpense.site", args.website),
+                                  facebook_caption=notify.facebook_caption(pkg, args.website))
+            else:
+                notify.send_video(video, pkg, url, _local_time(publish_at) if publish_at else None)
             if STATE["warnings"]:
                 notify.send_warnings(f"{args.style.title()} video", STATE["warnings"])
         except Exception as e:  # never fail the run just because the phone notification failed

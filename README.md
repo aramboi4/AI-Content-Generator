@@ -69,7 +69,7 @@ To change the logo, replace `assets/brand/logo_original.png` and ask Claude to r
 |---|---|---|
 | 06:20 (retry 07:10) | fun facts or feel-good science | 08:00 |
 | 18:20 (retry 19:10) | story, kind animals or kindness tradition | 20:00 |
-| Saturday 09:30 (retry 10:45) | LogExpense ad (~30s) (pause with `ADS_PAUSED: "true"` in the workflow) | Saturday 12:00 |
+| Saturday 09:30 (retry 10:45) | LogExpense ad (~30s) (pause with `ADS_PAUSED: "true"` in the workflow) | not on YouTube: post on the Facebook page Saturday 12:00 |
 
 The runs are started by cron-job.org (see *On-time runs* below); the workflow has no GitHub schedule, because GitHub starts scheduled runs 2-7 hours late. A run that finishes before the slot schedules the YouTube video for the slot; a run that's later than that posts it right away (never the next day). The retry re-runs the first run's failed jobs if it failed or timed out, and does nothing if it worked. Telegram shows "📅 Post on TikTok/Instagram: <day, time>" for every video. `history.json` is committed after each run so topics don't repeat. For TikTok/Instagram, open the run under the repo's **Actions** tab: the posting guide is shown on the run page, and the video is under **Artifacts** (kept 2 days, then deleted by `cleanup.yml`).
 
@@ -100,8 +100,8 @@ GitHub's own schedules start hours late, so cron-job.org starts every run at the
 | Fun facts retry | every day 07:10 | `facts` | 08:00 (or right away if later) |
 | Story | every day 18:20 | `story` | 20:00 |
 | Story retry | every day 19:10 | `story` | 20:00 (or right away if later) |
-| LogExpense ad | Saturday 09:30 | `ad` | 12:00 |
-| LogExpense ad retry | Saturday 10:45 | `ad` | 12:00 |
+| LogExpense ad | Saturday 09:30 | `ad` | 12:00 on the Facebook page (by hand) |
+| LogExpense ad retry | Saturday 10:45 | `ad` | 12:00 on the Facebook page (by hand) |
 
 Runs start a little after the hour or half hour on purpose, to stay clear of other jobs that start on the hour.
 
@@ -109,13 +109,13 @@ Runs start a little after the hour or half hour on purpose, to stay clear of oth
 
 A successful call returns status `204` (or `200`) and a new run appears under **Actions**. When the first run worked, the retry stops within a minute.
 
-**One-off extra ad** (e.g. on a Sunday): add a cron-job with body `{"ref":"main","inputs":{"run":"ad"}}` for that date at 09:30, and delete it afterwards (or run it by hand: Actions → Daily videos → Run workflow → run: `ad`). It goes public at 12:00 that day.
+**One-off extra ad** (e.g. on a Sunday): add a cron-job with body `{"ref":"main","inputs":{"run":"ad"}}` for that date at 09:30, and delete it afterwards (or run it by hand: Actions → Daily videos → Run workflow → run: `ad`). Post it on the Facebook page at 12:00 that day.
 
 Videos that end on a statement (e.g. a story's lesson) get a ~5s follow-for-more ending, spoken and shown on screen, picked from 12 variations. Videos that end on a question stop there instead (sometimes adding a comments prompt), with no follow ending. The phrases come from 12 variations ("Follow for more videos like this!", "Hit follow so you don't miss the next one!", "Enjoyed this? Follow for more!", ...). An ending isn't reused until at least 6 other endings have been used. Change the phrases with `ACG_OUTROS` (separated by `|`) and the chance with `ACG_OUTRO_CHANCE` (default `0.5`). Use `--outro` to force it, or `--no-outro` to skip it.
 
 ## Weekly product ad (LogExpense)
 
-Every Saturday the workflow makes a ~30s ad for [logexpense.site](https://logexpense.site) using `--style ad`. The script is written only from the product brief in [ads/logexpense.md](ads/logexpense.md), so ads never claim features that don't exist. **Update that file when the app changes** (new features, iOS launch, paid plans going live). Each week picks a different angle (audience, problem, feature) from `history.json`, and every ad ends with "subukan nang libre sa logexpense.site" (Filipino, all lowercase). Captions say "Link in bio", so keep logexpense.site as the link in your TikTok and Instagram bios.
+Every Saturday the workflow makes a ~30s ad for [logexpense.site](https://logexpense.site) using `--style ad`. The script is written only from the product brief in [ads/logexpense.md](ads/logexpense.md), so ads never claim features that don't exist. **Update that file when the app changes** (new features, iOS launch, paid plans going live). Each week picks a different angle (audience, problem, feature) from `history.json`, and every ad ends with "subukan nang libre sa logexpense.site" (Filipino, all lowercase). Ads are **not** uploaded to YouTube and aren't meant for Instagram or TikTok. Telegram gets the video with only a **Facebook caption**, where "Link sa bio" becomes the clickable logexpense.site link, plus a short guide for posting it as a Reel on the LogExpense Facebook page (AI label on). A retry never remakes an ad that was already made.
 
 Run one by hand:
 ```powershell

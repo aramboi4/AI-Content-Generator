@@ -1,7 +1,8 @@
 # Makes and uploads two Shorts a day, plus a LogExpense ad every Saturday.
 # Started on time by cron-job.org, which calls GitHub's API with run=facts/story/ad (see README "On-time runs"):
 # 06:20 and 18:20 Manila (retries 07:10 / 19:10), Saturday ad 09:30 (retry 10:45). Videos are scheduled on
-# YouTube for 08:00 / 20:00 (ad 12:00); a run that finishes too late posts right away.
+# YouTube for 08:00 / 20:00; a run that finishes too late posts right away. The ad is never put on YouTube:
+# it goes to Telegram with its Facebook caption, to post on the LogExpense Facebook page at 12:00.
 # A retry looks at the slot's first run: if it failed or timed out, it re-runs that run's failed jobs; if it
 # worked, it does nothing. Automatic runs also never remake a video uploaded in the last 9 hours.
 name: Daily videos
@@ -140,13 +141,14 @@ jobs:
             style="${{ inputs.style }}"; upload="${{ inputs.upload }}"
           fi
           if [ "$auto" = true ]; then
-            # Automatic runs (main run or retry) only make a video if no other run has uploaded it in the last 9h.
+            # Automatic runs (main run or retry) only make a video if no other run has uploaded it in the last 9h
+            # (ads aren't uploaded anywhere, so a made ad counts).
             if python3 - "$style" <<'PY'
           import json, sys
           from datetime import datetime, timedelta, timezone
           cutoff = datetime.now(timezone.utc) - timedelta(hours=9)
           done = [e for e in json.load(open("history.json", encoding="utf-8"))
-                  if e.get("style") == sys.argv[1] and e.get("youtube") and e.get("date_utc")
+                  if e.get("style") == sys.argv[1] and (e.get("youtube") or e.get("style") == "ad") and e.get("date_utc")
                   and datetime.fromisoformat(e["date_utc"]) >= cutoff]
           sys.exit(0 if done else 1)
           PY

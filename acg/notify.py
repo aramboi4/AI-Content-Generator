@@ -17,29 +17,26 @@ if TYPE_CHECKING:  # a broken writer import must not stop failure alerts from be
 MAX_VIDEO_BYTES = 49 * 1024 * 1024  # bot upload limit is 50 MB
 
 
-# Free posts can't be geo-targeted (only paid promotion can), so this lists the signals that steer
-# the apps toward Filipino viewers, plus the disclosures a post promoting your own product needs.
-PH_POSTING_GUIDE = """🇵🇭 <b>Before posting this ad (to reach PH viewers)</b>
+# Ads go only to the product's Facebook page (not YouTube, Instagram or TikTok), posted by hand from the phone.
+FB_POSTING_GUIDE = """🇵🇭 <b>Before posting this ad on the logexpense.site Facebook page</b>
+1. Post it from the <b>Facebook phone app</b>, switched to the page, as a <b>Reel</b>, from the PH, with no VPN.
+2. Paste the caption. On Facebook the logexpense.site link in it is clickable.
+3. Turn on the <b>AI label</b> (Add AI label / AI info) before posting.
+4. Add a location if Facebook offers it (e.g. Manila or your city).
+5. Reply to the first comments within the first hour. It helps the post spread.
+6. Paid "Boost" is the only way to pick a country. Skip it until you're monetized."""
 
-<b>TikTok</b>
-1. Post from your phone in the PH, on PH mobile data or Wi-Fi - no VPN.
-2. More options → <b>Disclose post content</b> → turn on → <b>Your brand</b> (required when promoting your own product).
-3. Turn on the <b>AI-generated content</b> label.
-4. Add a location if TikTok offers it (e.g. Manila or your city).
-5. Sound: if you add one, pick it from the Commercial Music Library.
-6. Paste the caption (PH hashtags are already in it).
 
-<b>Instagram Reels</b>
-1. <b>Add location</b> → Philippines or your city.
-2. Advanced settings → <b>Add AI label</b>.
-3. Turn on <b>Also share to Facebook</b> - a big audience in the PH.
-4. Cover: first frame. Paste the caption.
-5. Promoting your own app needs no "Paid partnership" label.
-
-<b>Both apps</b>
-• logexpense.site must be the link in your bio (captions say "Link sa bio").
-• Reply to the first comments within the first hour - it helps the post spread.
-• Paid "Promote"/"Boost" is the only way to pick a country - skip it until you're monetized."""
+def facebook_caption(pkg: VideoPackage, website: str) -> str:
+    """The Instagram caption, with "link in bio" swapped for the real link, since links work on Facebook."""
+    import re
+    text = re.sub(r"(?i)[ \t]*\blink (sa|in) (bio|profile)\b[.!]?", "", pkg.instagram.full_caption())
+    if f"//{website}" in text:
+        return text
+    bare = re.compile(rf"(?<![/\w.]){re.escape(website)}\b")
+    if bare.search(text):  # the site is already named: make that mention the link
+        return bare.sub(f"https://{website}", text, count=1)
+    return text.replace("\n\n", f"\n👉 https://{website}\n\n", 1) if "\n\n" in text else f"{text}\n👉 https://{website}"
 
 
 def compress_for_telegram(video: Path, out: Path, target_mb: float = 45) -> Path | None:
@@ -74,14 +71,16 @@ def _send_text(text: str) -> None:
 
 
 def send_video(video: Path, pkg: VideoPackage, youtube_url: str | None = None, when: str | None = None,
-               note: str | None = None, posting_guide: str | None = None) -> None:
+               note: str | None = None, posting_guide: str | None = None, facebook_caption: str | None = None) -> None:
+    """facebook_caption: an ad for the Facebook page only - just that caption is sent, no TikTok/Instagram ones."""
     title = html.escape(pkg.tiktok.on_screen_title)
     yt = f"\nYouTube: {youtube_url}" + (f" (goes public {when})" if when else " (public now)") if youtube_url else ""
     run = _run_link()
     source = (f'\nMade by: <a href="{run}">daily GitHub run</a>' if run
               else "\nMade by: a test on the laptop (not a scheduled run)")
-    post = (f"\n📅 <b>Post on TikTok/Instagram: {html.escape(when)}</b>" if when
-            else "\n📅 <b>Post on TikTok/Instagram: now</b>" if youtube_url
+    where = "the Facebook page" if facebook_caption else "TikTok/Instagram"
+    post = (f"\n📅 <b>Post on {where}: {html.escape(when)}</b>" if when
+            else f"\n📅 <b>Post on {where}: now</b>" if youtube_url or (facebook_caption and run)
             else "\n📅 Not scheduled (test video) - don't post unless you want to")
     header = f"🎬 <b>{title}</b>{post}\n{html.escape(pkg.topic)}{html.escape(yt)}{source}"
     send = video
@@ -102,10 +101,15 @@ def send_video(video: Path, pkg: VideoPackage, youtube_url: str | None = None, w
     else:
         _send_text(header)
     # Each caption in its own message inside <code>, so one tap copies it.
-    _send_text(f"📱 <b>TikTok caption</b> (tap to copy)\n<code>{html.escape(pkg.tiktok.full_caption())}</code>")
-    _send_text(f"📸 <b>Instagram caption</b> (tap to copy)\n<code>{html.escape(pkg.instagram.full_caption())}</code>")
-    _send_text("✅ Cover: pick the first frame (title is on it). Turn on the AI-content label on both apps."
-               + (f"\n{html.escape(note)}" if note else ""))
+    if facebook_caption:
+        _send_text(f"📘 <b>Facebook caption</b> (tap to copy)\n<code>{html.escape(facebook_caption)}</code>")
+        _send_text("✅ Cover: pick the first frame (title is on it). Turn on the AI label."
+                   + (f"\n{html.escape(note)}" if note else ""))
+    else:
+        _send_text(f"📱 <b>TikTok caption</b> (tap to copy)\n<code>{html.escape(pkg.tiktok.full_caption())}</code>")
+        _send_text(f"📸 <b>Instagram caption</b> (tap to copy)\n<code>{html.escape(pkg.instagram.full_caption())}</code>")
+        _send_text("✅ Cover: pick the first frame (title is on it). Turn on the AI-content label on both apps."
+                   + (f"\n{html.escape(note)}" if note else ""))
     if posting_guide:  # already HTML
         _send_text(posting_guide)
 
